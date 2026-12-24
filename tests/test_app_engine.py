@@ -64,10 +64,33 @@ def test_reads_hwinfo_logs_past_midnight_and_ignores_footer_and_limits():
     o = log_node("\n".join([head, *rows, head, "Intel,,,,,,,,,,"]))
     assert o["source"] == "HWiNFO" and len(o["watts"]) == 40
     assert [c["name"] for c in o["cores"]] == ["P-core 0", "E-core 2"]
-    assert o["watts"][0] == 5.5 and o["hottest"][3] == 64
+    assert o["watts"][0] == 5.5 and o["hottest"][3] == 63  # core sensors win over the package column
     assert all(0 < b - a < 5 for a, b in zip(o["seconds"], o["seconds"][1:]))
 
 
 def test_log_errors_say_what_to_do():
     assert "CPU Package Power" in log_node('Date,Time,"CPU Package [°C]"\n1.1.2026,1:00:00,50\n1.1.2026,1:00:02,51')["error"]
     assert "not a sensor log" in log_node("hello")["error"]
+
+
+def test_reads_hybrid_intel_logs_with_two_package_columns():
+    head = ('Date,Time,"P-core 0 [\u00b0C]","P-core 0 Distance to TjMAX [\u00b0C]","E-core 2 [\u00b0C]","LP E-core 10 [\u00b0C]","Core Temperatures (avg) [\u00b0C]",'
+            '"CPU Package [\u00b0C]","CPU Package [\u00b0C]","CPU Package Power [W]","IA Cores Power [W]","GT Cores Power [W]",')
+    rows = [f"23.1.2027,9:50:{i:02d}.483,70,40,61,50,60,71,99,{10 + i / 10},6,1," for i in range(30)]
+    o = log_node("\n".join([head, *rows, head, "CPU [#0]: Intel Core Ultra 7 155U: Enhanced,,,"]))
+    assert [c["name"] for c in o["cores"]] == ["P-core 0", "E-core 2", "LP E-core 10"]
+    assert o["hottest"][0] == 70 and len(o["watts"]) == 30 and o["split"]["cores"] == 6
+
+
+def test_every_layout_fits_its_chip_without_overlaps():
+    r = subprocess.run(["node", "-e", f"const fs=require('fs');eval(fs.readFileSync({json.dumps(str(APP / 'presets.js'))},'utf8')+';globalThis.P=PRESETS');console.log(JSON.stringify(P))"],
+                       capture_output=True, text=True, check=True, encoding="utf-8")
+    for p in json.loads(r.stdout):
+        W, H, B = p["chip"]["width"], p["chip"]["height"], p["blocks"]
+        for b in B:
+            assert b["x"] >= 0 and b["y"] >= 0 and b["x"] + b["w"] <= W + 1e-6 and b["y"] + b["h"] <= H + 1e-6, (p["id"], b["name"])
+        for i, a in enumerate(B):
+            for b in B[i + 1:]:
+                ox = min(a["x"] + a["w"], b["x"] + b["w"]) - max(a["x"], b["x"])
+                oy = min(a["y"] + a["h"], b["y"] + b["h"]) - max(a["y"], b["y"])
+                assert ox <= 0.03 or oy <= 0.03, (p["id"], a["name"], b["name"], ox, oy)

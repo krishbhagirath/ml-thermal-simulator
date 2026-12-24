@@ -49,3 +49,12 @@ Gathered from published sources; none are fitted to our infrared maps. "Estimate
 | Three hot spots per core | random position and size | Hot-Trim (https://par.nsf.gov/servlets/purl/10410016) |
 | Sensor error | ±2 °C offset, 1 °C steps, stops at 100 °C | Intel datasheet: up to ±5 °C; PCM reports degrees below TjMax |
 
+## Core Ultra 7 155U layout (`app/presets.js`)
+Third-party readings, not Intel figures. Tile edges about ±0.15 mm; enthusiasts' labels may be wrong; core numbering is a guess.
+- Base tile 23.1 x 11.5 mm: https://wccftech.com/intel-could-dish-out-an-estimated-365000-next-gen-meteor-lake-cpu-tiles-per-month/
+- Tile sizes: https://wccftech.com/intel-core-ultra-meteor-lake-cpu-die-shots-closer-look-at-various-cpu-gpu-io-chiplets/
+- 2P+8E compute tile: https://www.techpowerup.com/294799/intel-meteor-lake-2p-8e-silicon-annotated (Locuza), https://cdn.nemez.net/die/ (Nemez)
+- 15 W base, 57 W turbo, 110 °C limit: https://www.intel.com/content/www/us/en/products/sku/237327/intel-core-ultra-7-processor-155u-12m-cache-up-to-4-80-ghz/specifications.html
+- Open questions: which graphics tile the 155U carries, and which side the E-cores face (inferred from the tile links lining up).
+- Starting watts per block are our guess; no published split was found.
+

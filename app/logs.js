@@ -54,7 +54,8 @@
     for (const l of lines.slice(1)) {
       const r = splitLine(l, sep), w = num(r[watts]);
       const c = cores.map((k) => num(r[k.i])), p = num(r[pack]);
-      const hot = Math.max(...[...c, p].filter((v) => Number.isFinite(v) && v > 0 && v < 130));
+      // Newer Intel chips log two different "CPU Package" columns, so the core sensors are used when present.
+      const good = (v) => Number.isFinite(v) && v > 0 && v < 130, hot = Math.max(...(c.some(good) ? c : [p]).filter(good));
       if (Number.isFinite(w) && w >= 0 && w < 1000 && Number.isFinite(hot)) rows.push({ t: clock(r[iD], r[iT]), w, hot, c, ia: num(r[part.cores]), gt: num(r[part.graphics]) });
     }
     return finish(rows, cores.map((c) => c.name), "HWiNFO");
