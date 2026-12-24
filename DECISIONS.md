@@ -53,3 +53,9 @@ Format: ID · date · decision · alternatives · why · trade-offs.
 
 **D-015 · 2026-12-24 · No additional measured chip heat maps were found publicly** (search covered Zenodo, DataCite, Hugging Face, Kaggle, GitHub, Figshare, OSF and lab pages). One IEEE DataPort set (i7-6600U, 25 Hz infrared, DOI 10.21227/95m0-wj49) is unverified because the page blocks automated access.
 
+**D-016 · 2026-12-24 · Simulation is used as a prior, and only matters with few real recordings.** A physics simulator of the chip (`physics/chip.py`: full die, two layers, transient, published floorplan and material ranges, imperfect sensors) generates (sensor readings, power) -> map pairs. On DEV, with both arms at their best fixed setting, simulation + real vs real only: 3.89 vs 7.85 °C with 1 workload, 2.06 vs 3.28 with 2, 1.96 vs 2.31 with 3, 1.37 vs 1.47 with 5, and no gain at 9 (1.25 vs 1.22). Simulation alone (zero real maps): 4.74 °C [measured locally].
+
+**D-017 · 2026-12-24 · No neural heat surrogate and no A100 job.** A small neural net trained on the simulation transferred worse than a linear model (5.74 vs 4.74 °C on DEV with zero real maps), and the exact solver takes about 25 ms per sample, so there is nothing for a surrogate to speed up. Only one small network was tried, so this is a cost-benefit call, not proof that no network could help.
+
+**D-018 · 2026-12-24 · Neural baselines get inputs clipped to ±5 standard deviations.** Without it the rebuilt ThermTransformer reached 22.7 °C on an unseen workload whose inputs lay up to 20 standard deviations out. Clipping is applied to all neural baselines so they are not weakened unfairly.
+

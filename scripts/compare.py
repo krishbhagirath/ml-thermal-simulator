@@ -55,7 +55,7 @@ def tasks(a) -> list[dict]:
                     out.append({**base, "tag": "r"})
                 else:
                     for k in [int(x) for x in a.ks.split(",")]:
-                        for d, c in enumerate(splits.calibration_draws(len(dev), k, a.draws)):
+                        for d, c in enumerate(splits.calibration_draws(len(dev), k, a.draws) if k else [()]):
                             out.append({**base, "tag": f"k{k}d{d}", "k": k, "cal": [dev[i] for i in c]})
     return out
 
@@ -68,7 +68,8 @@ def run(t: dict) -> dict:
     from thermal_research.evaluation import metrics
     from thermal_research.models.baselines import CopyNearest, MeanMap, RidgePCA
     from thermal_research.models.blackbox import TorchRegressor
-    from thermal_research.models.levelpattern import LevelPattern, physical_inputs
+    from thermal_research.data.ucr import data_root
+    from thermal_research.models.levelpattern import LevelPattern, SimPriorModel, physical_inputs
 
     cd, t0 = _CD, time.perf_counter()
     dev, conf = splits.dev_confirm_workloads()
@@ -82,11 +83,19 @@ def run(t: dict) -> dict:
         cut = np.random.default_rng(t["seed"]).permutation(s.train)
         train, val, test = np.sort(cut[len(cut) // 8 :]), np.sort(cut[: len(cut) // 8]), s.test
     else:
-        s = splits.calibration_split(cd.group, cd.frame, tuple(t["cal"]))
-        train, val, test = s.train, s.val, np.flatnonzero(np.isin(cd.group, conf))
+        test = np.flatnonzero(np.isin(cd.group, conf))
+        train = val = np.array([], dtype=int)  # k = 0: simulation only
+        if t["cal"]:
+            s = splits.calibration_split(cd.group, cd.frame, tuple(t["cal"]))
+            train, val = s.train, s.val
     both = np.sort(np.concatenate([train, val]))
     name, chosen = t["model"], None
-    if name.startswith("phys-"):  # tunes by inner cross-validation, so it can use train + val
+    if name in ("few-sim", "few-real"):  # few-shot pair: identical models, with and without the simulation prior
+        F, sim = physical_inputs(cd, True), str(data_root() / "cache" / "sim_v1.npz")
+        m = SimPriorModel(sim, 1e-2, True) if name == "few-sim" else SimPriorModel(sim, 1e-4, False)
+        m.fit(cd, F, both)
+        pred, chosen = m.predict(F[test]), m.chosen_
+    elif name.startswith("phys-"):  # tunes by inner cross-validation, so it can use train + val
         F = physical_inputs(cd, t["sensors"])
         m = LevelPattern(name.split("-")[1], t["sensors"]).fit(cd, F, both)
         pred, chosen = m.predict(F[test]), m.chosen_
@@ -104,7 +113,8 @@ def run(t: dict) -> dict:
             kind, *opt = name.split("-")  # e.g. thermtf-w16-lr1e4
             w = next((int(o[1:]) for o in opt if o.startswith("w")), 1)
             lr = next((float(o[2:].replace("e", "e-")) for o in opt if o.startswith("lr")), 1e-3)
-            Z = windowed(Standardizer().fit(cd.X[train], drop).transform(cd.X), cd.group, cd.frame, w)
+            Z = np.clip(Standardizer().fit(cd.X[train], drop).transform(cd.X), -5, 5)  # tame unseen extremes
+            Z = windowed(Z, cd.group, cd.frame, w)
             m = TorchRegressor(kind, cd.shape, max_epochs=80 if kind == "thermtf" else 300, lr=lr,
                                batch=32 if kind == "thermtf" else 64, patience=10 if kind == "thermtf" else 30,
                                seed=t["seed"], window=w)

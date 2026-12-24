@@ -134,3 +134,62 @@ class LevelPattern:
     def predict(self, F: np.ndarray) -> np.ndarray:
         out = self.level_(F) + self.mu_ + self.coefficients(F) @ self.R_
         return out.reshape(len(F), *self.hw).astype(np.float32)
+
+
+@lru_cache(maxsize=1)
+def simulation_prior(path: str):
+    """Linear model learned from simulated chips only: (mu, sd, W_level, W_pattern, level0, pattern0)."""
+    from pathlib import Path
+
+    out = Path(path).with_name("sim_prior.npz")
+    if not out.exists():
+        z = np.load(path)
+        F, Y = z["F"], z["Y"].reshape(len(z["F"]), -1)
+        mu, sd = F.mean(0), F.std(0)
+        X = (F - mu) / sd
+        level = Y.mean(1, keepdims=True)
+        Yc = Y - level
+
+        def solve(Z, T):  # features are centred, so the intercept is the target mean
+            return np.linalg.solve(Z.T @ Z + 1e-3 * len(Z) * np.eye(Z.shape[1]), Z.T @ T)
+
+        np.savez(out, mu=mu, sd=sd, WL=solve(X, level - level.mean(0)), WP=solve(X[:, :-1], Yc - Yc.mean(0)),
+                 l0=level.mean(0), p0=Yc.mean(0))
+    z = np.load(out)
+    return z["mu"], z["sd"], z["WL"], z["WP"], z["l0"], z["p0"]
+
+
+class SimPriorModel:
+    """Simulation first, then real data: ridge regression pulled towards the simulation-trained weights.
+
+    `trust` is how strongly to hold on to the simulation (0.01, chosen on DEV). With no real rows it predicts
+    from simulation alone. use_sim=False is the matched control: same inputs and form, pulled towards zero.
+    """
+
+    def __init__(self, sim_path: str, trust: float = 1e-2, use_sim: bool = True):
+        self.sim_path, self.trust, self.use_sim = sim_path, trust, use_sim
+
+    def _fit(self, Z, T, W0):
+        a, t = Z.mean(0), T.mean(0)
+        Zc = Z - a
+        W = W0 + np.linalg.solve(Zc.T @ Zc + self.trust * len(Z) * np.eye(Z.shape[1]), Zc.T @ ((T - t) - Zc @ W0))
+        return a, t, W
+
+    def fit(self, cd: ChipData, F: np.ndarray, rows: np.ndarray) -> "SimPriorModel":
+        self.hw = cd.shape
+        self.mu_, self.sd_, WL, WP, l0, p0 = simulation_prior(self.sim_path)
+        if len(rows) == 0:
+            self.lev_, self.pat_ = (np.zeros(WL.shape[0]), l0, WL), (np.zeros(WP.shape[0]), p0, WP)
+        else:
+            Z = (F[rows] - self.mu_) / self.sd_
+            Y = cd.Y[rows].reshape(len(rows), -1).astype(np.float64)
+            level = Y.mean(1, keepdims=True)
+            keep = 1.0 if self.use_sim else 0.0
+            self.lev_, self.pat_ = self._fit(Z, level, keep * WL), self._fit(Z[:, :-1], Y - level, keep * WP)
+        self.chosen_ = {"trust": self.trust, "use_sim": self.use_sim}
+        return self
+
+    def predict(self, F: np.ndarray) -> np.ndarray:
+        Z = (F - self.mu_) / self.sd_
+        (a, t, W), (b, u, V) = self.lev_, self.pat_
+        return (t + (Z - a) @ W + u + (Z[:, :-1] - b) @ V).reshape(len(F), *self.hw).astype(np.float32)

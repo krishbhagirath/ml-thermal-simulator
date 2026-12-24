@@ -1,0 +1,139 @@
+{
+ "target": 0.9,
+ "workloads": {
+  "build-gcc": {
+   "set": "dev",
+   "mean_abs_peak_error": 2.628666877746582,
+   "frame": {
+    "radius_c": 3.8638381958007812,
+    "coverage": 0.72
+   },
+   "workload": {
+    "radius_c": 5.114567279815674,
+    "coverage": 0.92
+   }
+  },
+  "cachebench": {
+   "set": "dev",
+   "mean_abs_peak_error": 2.9361419677734375,
+   "frame": {
+    "radius_c": 3.6675567626953125,
+    "coverage": 0.9
+   },
+   "workload": {
+    "radius_c": 5.393183708190918,
+    "coverage": 1.0
+   }
+  },
+  "compress-7zip": {
+   "set": "dev",
+   "mean_abs_peak_error": 1.2213623523712158,
+   "frame": {
+    "radius_c": 3.6058425903320312,
+    "coverage": 1.0
+   },
+   "workload": {
+    "radius_c": 5.054601192474365,
+    "coverage": 1.0
+   }
+  },
+  "dbench": {
+   "set": "dev",
+   "mean_abs_peak_error": 0.6663079857826233,
+   "frame": {
+    "radius_c": 3.567901611328125,
+    "coverage": 1.0
+   },
+   "workload": {
+    "radius_c": 5.001968860626221,
+    "coverage": 1.0
+   }
+  },
+  "git": {
+   "set": "dev",
+   "mean_abs_peak_error": 2.481168746948242,
+   "frame": {
+    "radius_c": 3.4355545043945312,
+    "coverage": 0.78
+   },
+   "workload": {
+    "radius_c": 4.897820472717285,
+    "coverage": 0.96
+   }
+  },
+  "phpbench": {
+   "set": "dev",
+   "mean_abs_peak_error": 2.605710506439209,
+   "frame": {
+    "radius_c": 3.5926284790039062,
+    "coverage": 1.0
+   },
+   "workload": {
+    "radius_c": 4.8682379722595215,
+    "coverage": 1.0
+   }
+  },
+  "ramspeed": {
+   "set": "dev",
+   "mean_abs_peak_error": 0.703257143497467,
+   "frame": {
+    "radius_c": 3.5157852172851562,
+    "coverage": 1.0
+   },
+   "workload": {
+    "radius_c": 4.873451232910156,
+    "coverage": 1.0
+   }
+  },
+  "stream": {
+   "set": "dev",
+   "mean_abs_peak_error": 0.6747099161148071,
+   "frame": {
+    "radius_c": 3.5491256713867188,
+    "coverage": 1.0
+   },
+   "workload": {
+    "radius_c": 4.946225643157959,
+    "coverage": 1.0
+   }
+  },
+  "t-test1": {
+   "set": "dev",
+   "mean_abs_peak_error": 2.1665549278259277,
+   "frame": {
+    "radius_c": 4.951255798339844,
+    "coverage": 0.93
+   },
+   "workload": {
+    "radius_c": 6.689694881439209,
+    "coverage": 0.99
+   }
+  },
+  "tinymembench": {
+   "set": "dev",
+   "mean_abs_peak_error": 0.5466827154159546,
+   "frame": {
+    "radius_c": 3.44512939453125,
+    "coverage": 1.0
+   },
+   "workload": {
+    "radius_c": 4.839869499206543,
+    "coverage": 1.0
+   }
+  }
+ },
+ "dev_frame": {
+  "mean_radius_c": 3.7194618225097655,
+  "mean_coverage": 0.933,
+  "workloads_meeting_target": 8,
+  "of": 10,
+  "worst_coverage": 0.72
+ },
+ "dev_workload": {
+  "mean_radius_c": 5.167962074279785,
+  "mean_coverage": 0.9869999999999999,
+  "workloads_meeting_target": 10,
+  "of": 10,
+  "worst_coverage": 0.92
+ }
+}
