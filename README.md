@@ -7,7 +7,7 @@ Where does a processor get hot, and how hot, without a thermal camera? This proj
 
 ## The tool
 
-Open `app/index.html` in a browser. Nothing to install, and logs stay on your computer.
+**[Try it in your browser](https://krishbhagirath.github.io/ml-thermal-simulator/)**, or open `app/index.html` locally. Nothing to install, and logs stay on your computer.
 
 ![The tool on a real test chip: predicted temperatures, with measured ones in brackets](results/figures/tool.jpg)
 
