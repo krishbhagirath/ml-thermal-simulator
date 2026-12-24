@@ -43,3 +43,21 @@ def test_causal_mean_ignores_future_and_other_workloads():
     x = np.array([[0.0], [0.0], [10.0], [5.0], [5.0]])
     out = pcm.causal_mean(x, np.array([0, 0, 0, 1, 1]), np.array([0, 1, 2, 0, 1]), 2.0)
     assert np.allclose(out[:2], 0) and 0 < out[2, 0] < 10 and np.allclose(out[3:], 5)
+
+
+def test_level_pattern_learns_and_keeps_block_powers_nonnegative():
+    from thermal_research.data.ucr import ChipData
+    from thermal_research.models.levelpattern import LevelPattern, fit_layout
+
+    rng = np.random.default_rng(1)
+    n, hw = 160, (185, 154)
+    F = np.column_stack([rng.uniform(40, 95, (n, 4)), rng.uniform(1, 15, (n, 2))])
+    F = np.column_stack([F, F[:, :4].max(1)])
+    U, R = fit_layout(rng.uniform(40, 41, (8, hw[0] * hw[1])), hw, 50e-6, iters=1)
+    powers = np.column_stack([(F[:, :4] - 35) / 60, F[:, 4] / 30, F[:, 5] / 30]) * 2
+    Y = (F[:, :4].mean(1, keepdims=True) + powers @ R).reshape(n, *hw).astype(np.float32)
+    cd = ChipData("i7", np.zeros((n, 1)), Y, np.repeat(np.arange(4), 40), np.tile(np.arange(40), 4), tuple("abcd"))
+    m = LevelPattern("layout").fit(cd, F, np.arange(120))
+    err = np.sqrt(((m.predict(F[120:]) - Y[120:]) ** 2).mean())
+    assert err < 0.1 * Y[120:].std()
+    assert m.coefficients(F).min() >= 0

@@ -47,3 +47,9 @@ Format: ID · date · decision · alternatives · why · trade-offs.
 
 **D-012 · 2026-12-24 · Physical inputs and a direct level prediction.** Six named inputs (4 core temperatures, package power, smoothed package power) beat all 170 raw columns, and predicting the map's mean separately from its pattern removes most of the remaining level error. On DEV the physics layout and a PCA pattern then tie, so the gain is NOT attributed to the physics. A single power rule shared by all cores was tried and rejected (pattern error doubled).
 
+**D-013 · 2026-12-24 · Reference model rebuilt on the i7, not the R7.** The public R7 file is one continuous recording (100 windows, each shifted by one step), so it holds no unseen data. ThermTransformer is rebuilt from its published description and trained on the i7's 19 workloads. Unstated settings are chosen on DEV only.
+
+**D-014 · 2026-12-24 · Dataset facts updated from upstream** (checked in the source repo): licence CC BY-NC 4.0; official column names match `data/pcm.py`; metrics and images captured synchronously at 60 Hz; 50 µm per pixel. Open conflict: upstream says the integrated GPU is inside the captured region, while a 9.25 x 7.70 mm window cannot hold a 13.6 x 9.1 mm die and our maps show heat crossing the right edge.
+
+**D-015 · 2026-12-24 · No additional measured chip heat maps were found publicly** (search covered Zenodo, DataCite, Hugging Face, Kaggle, GitHub, Figshare, OSF and lab pages). One IEEE DataPort set (i7-6600U, 25 Hz infrared, DOI 10.21227/95m0-wj49) is unverified because the page blocks automated access.
+

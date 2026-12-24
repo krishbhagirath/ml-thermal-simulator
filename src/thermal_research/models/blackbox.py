@@ -66,11 +66,41 @@ class FeatureTokenTransformer(nn.Module):
         return self.head(self.enc(tok).mean(1)) @ self.basis
 
 
+class ThermTransformer(nn.Module):
+    """Rebuild of ThermTransformer (Lu, Zhang & Tan, ICCAD'23) from the published description.
+
+    Stated in the paper: the time index is appended as an extra feature and mapped back by a linear layer;
+    6 encoder layers; model width = number of telemetry features; feed-forward width = 2x; GELU; flatten the
+    window; a two-layer MLP outputs the map; L2 loss; batch 32.
+    NOT stated, chosen here: 2 heads, MLP width 512, dropout 0.1, learning rate 1e-4. The original window is 100
+    steps at 10 Hz; our clips are only 100 frames at 60 Hz, so the window is shorter.
+    """
+
+    def __init__(self, n_feat: int, window: int, n_out: int, layers: int = 6, heads: int = 2, hidden: int = 512,
+                 dropout: float = 0.1):
+        super().__init__()
+        self.w, self.f = window, n_feat
+        d = n_feat + n_feat % heads
+        self.embed = nn.Linear(n_feat + 1, d)
+        self.register_buffer("time", torch.linspace(0, 1, window)[None, :, None])
+        layer = nn.TransformerEncoderLayer(d, heads, dim_feedforward=2 * d, dropout=dropout, activation="gelu",
+                                           batch_first=True)
+        self.enc = nn.TransformerEncoder(layer, layers, enable_nested_tensor=False)
+        self.head = nn.Sequential(nn.Linear(window * d, hidden), nn.GELU(), nn.Linear(hidden, n_out))
+
+    def forward(self, x):
+        z = x.view(len(x), self.w, self.f).flip(1)  # lag order (newest first) -> time order
+        z = self.embed(torch.cat([z, self.time.expand(len(x), -1, -1)], dim=2))
+        return self.head(self.enc(z).flatten(1))
+
+
 class TorchRegressor:
-    """Protocol adapter. kind in {'mlp', 'cnn', 'tf'}."""
+    """Protocol adapter. kind in {'mlp', 'cnn', 'tf', 'thermtf'}."""
 
     def __init__(self, kind: str, out_hw: tuple[int, int], rank: int = 20, max_epochs: int = 400,
-                 lr: float = 1e-3, weight_decay: float = 1e-4, batch: int = 64, patience: int = 40, seed: int = 0):
+                 lr: float = 1e-3, weight_decay: float = 1e-4, batch: int = 64, patience: int = 40, seed: int = 0,
+                 window: int = 1):
+        self.window = window
         self.kind, self.out_hw, self.rank = kind, out_hw, rank
         self.max_epochs, self.lr, self.wd, self.batch, self.patience, self.seed = (
             max_epochs, lr, weight_decay, batch, patience, seed)
@@ -81,6 +111,8 @@ class TorchRegressor:
     def _build(self, n_in: int, Yc: np.ndarray) -> nn.Module:
         if self.kind == "cnn":
             return CNNDecoder(n_in, self.out_hw)
+        if self.kind == "thermtf":
+            return ThermTransformer(n_in // self.window, self.window, self.out_hw[0] * self.out_hw[1])
         r = min(self.rank, len(Yc) - 1)
         basis = torch.tensor(_pca(Yc, r), dtype=torch.float32)
         return MLPPCA(n_in, basis) if self.kind == "mlp" else FeatureTokenTransformer(n_in, basis)

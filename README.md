@@ -20,4 +20,4 @@ python -m pytest -q
 ```
 
 ## Data notice
-The dataset belongs to its authors (Lu & Tan, MLCAD 2024) and has no licence file, so this repo **does not redistribute any data**. Clone it from the source above. The pickles are loaded only through a whitelist unpickler (`thermal_research.data.safe_pickle`).
+The infrared data is the [Commercial Thermal Map Dataset](https://github.com/sheldonucr/commercial_thermal_map_dataset) by Jincong Lu and Sheldon Tan (VSCLab, UC Riverside; MLCAD 2024, DOI 10.1145/3670474.3685963), licensed CC BY-NC 4.0 since December 2026. This repo does not redistribute it: clone it from the source. The pickles are loaded only through a whitelist unpickler (`thermal_research.data.safe_pickle`).

@@ -60,7 +60,7 @@ power map        ──► Heat model (physics; learned from SIMULATION only, th
 - **Correction:** an earlier audit quoted "ridge LOWO 8.0 °C". That ridge used fixed, excessive regularisation and is **not** a fair baseline. M0 replaces it with a tuned ridge.
 - **Pixel pitch is 50 µm** for the i5/i7 rigs [paper-reported], giving a map of 9.25 × 7.70 mm.
 - **Rig:** heatsink removed, back-side Peltier cooling calibrated to the stock operating point; emissivity and ambient conditions not stated [paper-reported]. Claims are scoped to this rig.
-- **Data licence:** none. Data is never committed (`data/` is gitignored). Pickles are loaded only through a whitelist unpickler.
+- **Data licence:** CC BY-NC 4.0 (added upstream December 2026): non-commercial use with credit. Data is still never committed (`data/` is gitignored). Pickles are loaded only through a whitelist unpickler.
 
 ---
 
