@@ -1,12 +1,43 @@
-# Predicting a processor's heat map from its own telemetry
+# Chip heat maps from what a laptop already reports
 
-Given what an Intel i7-8650U reports about itself (four core temperatures and its power draw), this project predicts the temperature at every point on the chip, as an infrared camera would see it. Models are tested on **programs they have never seen**, using real infrared recordings.
+Where does a processor get hot, and how hot, without a thermal camera? This project answers that in two ways:
+
+1. **A tool** that draws a chip's heat map from its layout, its power and how well it is cooled. It learns the cooling from a laptop's own sensor log.
+2. **A study** of how well heat maps can be predicted for programs a model has never seen, checked against real infrared recordings.
+
+## The tool
+
+Open `app/index.html` in a browser. Nothing to install, and logs stay on your computer.
+
+![The tool on a real test chip: predicted temperatures, with measured ones in brackets](results/figures/tool.jpg)
+
+*Predicted temperatures, with the measured ones in brackets. The cooling was learned from this experiment's own log.*
+
+- **Design:** drag blocks, change watts, compare against a reference, or let it search for a cooler arrangement.
+- **Your laptop:** open an HWiNFO or Intel PCM log. It works out how strong your cooling is and how many watts each core is using.
+
+The heat engine solves for the temperature at which every point gains as much heat as it loses. The learning part supplies what physics cannot know: the cooling, and where the power goes.
+
+<!-- auto:app -->
+| Checked on the test chip's real logs | Settled recordings (fan on) | Cut short by overheating (fan off) |
+|---|---|---|
+| Whole map | 1.3 °C | 3.3 °C |
+| Hottest spot | 0.9 °C | 3.7 °C |
+| Hottest spot from the 4 sensors alone | 7.7 °C | 9.0 °C |
+| Watts in each spot, worked out from all 16 sensors | 0.15 W | 0.26 W |
+<!-- /auto -->
+
+It is an early-design estimate, not sign-off software. Layouts are approximate, and on a laptop only the sensors can be checked.
+
+## The study
+
+Given what an Intel i7-8650U reports about itself (four core temperatures and its power draw), predict the temperature at every point on the chip, as an infrared camera would see it.
 
 ![Camera vs prediction](results/figures/examples.png)
 
 *The three confirmation programs with the strongest heat patterns (not the lowest errors), one frame each. The predicted maps come from models that never saw that program.*
 
-## Results
+### Results
 
 Nine programs were locked away while the models were designed, then scored once. Brackets are 95% intervals over programs.
 

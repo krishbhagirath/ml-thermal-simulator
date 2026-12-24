@@ -106,13 +106,27 @@ def sensor() -> str:
                       f"| Ours | {c['ours']:.1f} |"])
 
 
+def app() -> str:
+    v = j("app_validation.json")
+
+    def avg(g: str, k: str) -> float:
+        return float(np.mean([abs(q[k]) for q in v[g].values()]))
+
+    rows = ["| Checked on the test chip's real logs | Settled recordings (fan on) | Cut short by overheating (fan off) |", "|---|---|---|"]
+    for k, n, u in (("map_rmse_c", "Whole map", "°C"), ("hottest_error_c", "Hottest spot", "°C"), ("hottest_sensor_only_c", "Hottest spot from the 4 sensors alone", "°C"),
+                    ("watts_rmse", "Watts in each spot, worked out from all 16 sensors", "W")):
+        d = 2 if u == "W" else 1
+        rows.append(f"| {n} | {avg('fan on', k):.{d}f} {u} | {avg('fan off', k):.{d}f} {u} |")
+    return "\n".join(rows)
+
+
 def chip2() -> str:
     c = j("second_chip.json")
     return "\n".join(["| Model on the Intel i5-3337U (5 programs) | Unseen programs (°C) |", "|---|---|"] +
                      [f"| {n[0].upper() + n[1:]} | {np.mean([x['rmse'] for x in r.values()]):.2f} |" for n, r in c.items()])
 
 
-BLOCKS = {"main": main_table, "pairs": pairs, "few": few, "nosens": nosens, "unc": unc, "physics": physics, "sensor": sensor, "chip2": chip2}
+BLOCKS = {"main": main_table, "pairs": pairs, "few": few, "nosens": nosens, "unc": unc, "physics": physics, "sensor": sensor, "app": app, "chip2": chip2}
 
 if __name__ == "__main__":
     for f in (ROOT / "README.md", ROOT / "report" / "REPORT.md"):
