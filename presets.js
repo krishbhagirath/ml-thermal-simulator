@@ -13,7 +13,7 @@ const PRESETS = [
       { name: "Core 1", kind: "core", x: 2.73, y: 4.8, w: 2.27, h: 3.7, watts: 2.4 },
       { name: "Core 2", kind: "core", x: 5.54, y: 0.05, w: 2.25, h: 3.8, watts: 2.4 },
       { name: "Core 3", kind: "core", x: 5.54, y: 4.8, w: 2.25, h: 3.7, watts: 2.4 },
-      { name: "Ring and cache", kind: "other", x: 2.73, y: 3.88, w: 5.06, h: 0.88, watts: 2.3 },
+      { name: "Ring and cache", kind: "other", x: 2.42, y: 3.86, w: 5.68, h: 0.93, watts: 2.3 },
       { name: "System agent", kind: "other", x: 0.1, y: 0.05, w: 2.3, h: 8.45, watts: 0.7 },
       { name: "Graphics", kind: "graphics", x: 8.12, y: 0.05, w: 5.4, h: 8.45, watts: 0.6 },
     ],
