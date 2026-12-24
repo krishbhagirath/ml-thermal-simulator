@@ -1,0 +1,125 @@
+{
+ "fitted_on": [
+  "hotspot_1",
+  "line_2",
+  "four"
+ ],
+ "constants": {
+  "die conductance W/K": 0.026153791372503586,
+  "base conductance W/K": 1.749309777663886,
+  "die-to-base W/K per cell": 0.18196401405419246,
+  "base-to-air W/K per cell": 0.05832819763278714,
+  "die heat capacity J/K per cell": 0.007057529943750001,
+  "base heat capacity J/K per cell": 0.011754928642265192
+ },
+ "experiments": {
+  "checkboard": {
+   "used_for_fit": false,
+   "power_step_w": 22.519775390625,
+   "max_rise_c": 36.53094482421875,
+   "steady_rmse_c": 0.5958276654286877,
+   "steady_bias_c": 0.04080798110822803,
+   "heating_rmse_c": 4.167457052216313
+  },
+  "four": {
+   "used_for_fit": true,
+   "power_step_w": 11.450029373168945,
+   "max_rise_c": 29.387311935424805,
+   "steady_rmse_c": 0.2808729011997169,
+   "steady_bias_c": -0.13150534968636263,
+   "heating_rmse_c": 2.386067876931301
+  },
+  "hotspot_1": {
+   "used_for_fit": true,
+   "power_step_w": 7.148571014404297,
+   "max_rise_c": 33.85749816894531,
+   "steady_rmse_c": 0.5831905883723624,
+   "steady_bias_c": -0.4800446900509718,
+   "heating_rmse_c": 1.4215467743030936
+  },
+  "hotspot_2": {
+   "used_for_fit": false,
+   "power_step_w": 7.187062740325928,
+   "max_rise_c": 36.501365661621094,
+   "steady_rmse_c": 0.6680922611811436,
+   "steady_bias_c": 0.23577477077086056,
+   "heating_rmse_c": 1.5692016176620778
+  },
+  "hotspot_3": {
+   "used_for_fit": false,
+   "power_step_w": 7.155938625335693,
+   "max_rise_c": 32.844661712646484,
+   "steady_rmse_c": 0.9733343573209913,
+   "steady_bias_c": 0.947610020321883,
+   "heating_rmse_c": 1.6378535541836494
+  },
+  "hotspot_4": {
+   "used_for_fit": false,
+   "power_step_w": 7.010813236236572,
+   "max_rise_c": 30.664958953857422,
+   "steady_rmse_c": 0.2521599942431796,
+   "steady_bias_c": -0.03924112168492888,
+   "heating_rmse_c": 1.4297603443808113
+  },
+  "line_1": {
+   "used_for_fit": false,
+   "power_step_w": 11.195895195007324,
+   "max_rise_c": 25.53439712524414,
+   "steady_rmse_c": 0.6378947711281155,
+   "steady_bias_c": 0.5593939629198696,
+   "heating_rmse_c": 2.1981224045169854
+  },
+  "line_2": {
+   "used_for_fit": true,
+   "power_step_w": 11.345209121704102,
+   "max_rise_c": 23.707929611206055,
+   "steady_rmse_c": 0.5303986103719462,
+   "steady_bias_c": 0.43519638733095367,
+   "heating_rmse_c": 2.123775652369614
+  },
+  "nine": {
+   "used_for_fit": false,
+   "power_step_w": 25.179962158203125,
+   "max_rise_c": 42.76954650878906,
+   "steady_rmse_c": 1.5064019404220776,
+   "steady_bias_c": 1.2500665223116803,
+   "heating_rmse_c": 4.9652821739537965
+  },
+  "one": {
+   "used_for_fit": false,
+   "power_step_w": 2.884974241256714,
+   "max_rise_c": 15.496051788330078,
+   "steady_rmse_c": 0.10652693073796139,
+   "steady_bias_c": -0.06953353599505896,
+   "heating_rmse_c": 0.6910461716065763
+  },
+  "sixteen": {
+   "used_for_fit": false,
+   "power_step_w": 44.19371795654297,
+   "max_rise_c": 70.75068664550781,
+   "steady_rmse_c": 6.520768457495678,
+   "steady_bias_c": -6.409238913744309,
+   "heating_rmse_c": 9.019546460332558
+  },
+  "thickline_1": {
+   "used_for_fit": false,
+   "power_step_w": 22.3714599609375,
+   "max_rise_c": 38.740840911865234,
+   "steady_rmse_c": 1.6186088904638036,
+   "steady_bias_c": 1.4908113081070224,
+   "heating_rmse_c": 4.360316192087932
+  },
+  "thickline_2": {
+   "used_for_fit": false,
+   "power_step_w": 22.325918197631836,
+   "max_rise_c": 38.31265640258789,
+   "steady_rmse_c": 0.7086313281921105,
+   "steady_bias_c": -0.07511015827580914,
+   "heating_rmse_c": 4.353043358529844
+  }
+ },
+ "test_steady_rmse_c": 2.239247668708071,
+ "test_heating_rmse_c": 4.16933744156184,
+ "test_heating_rmse_after_1s_c": 2.1248385369525034,
+ "test_steady_percent_of_max_rise": 3.1649836558162194
+}
