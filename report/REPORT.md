@@ -85,13 +85,32 @@ Counters cannot reveal how hot the chip already was when a recording starts, so 
 
 Counting each program once gives ranges that hold far more often, but they are wide. With 18 calibration programs, a 90% guarantee needs the worst one, so a single hard program sets the width.
 
-### Physics check on a chip with measured power
+### Against the chip's own hottest sensor
 
-<!-- auto:physics -->
-Constants fitted on 3 experiments, then 10 unseen heater layouts predicted from measured watts: **2.2 °C** error once settled (3.2% of the largest rise), 4.2 °C while heating up. 9 of 10 layouts are within 1.6 °C; the exception is 44 W across all heaters, off by 6.5 °C.
+<!-- auto:sensor -->
+| Hottest point, 9 confirmation programs | Error (°C) |
+|---|---|
+| Chip's hottest sensor as read | 5.7 |
+| Hottest sensor after a straight-line correction | 1.9 |
+| Ours | 1.6 |
 <!-- /auto -->
 
-Heating is less accurate because two layers cannot reproduce how quickly this chip and heat sink first warm up. Left free, the fitted silicon heat capacity went to zero, which is impossible, so it is fixed at its physical value.
+### Physics check, and adapting to new cooling
+
+<!-- auto:physics -->
+| Check on a chip with measured power | Error (°C) |
+|---|---|
+| 10 unseen heater patterns, settled (rises up to 71 °C) | 2.7 |
+| The same patterns while heating up, seconds to minutes | 1.6 |
+| Fast pulses, 0.03 to 2 seconds, nothing refitted | 0.9 |
+| **Fan switched off, only the cooling strength relearned**, 11 unseen patterns | **3.8** |
+| Fan switched off, not adapted | 22.0 |
+| Fan switched off, average of the 4 sensors instead of physics | 7.2 |
+<!-- /auto -->
+
+Constants come from 3 fan-on patterns. Silicon heat storage is set from its size and material, not fitted. For the fan-off rows only the cooling strength is refitted, from total power and the 4 corner sensors on 2 patterns; errors cover all 16 sensors. It is the same chip and heatsink with different airflow, so this supports adapting to weaker or stronger cooling, not to an entirely different cooler design.
+
+**Correction:** an earlier version of this section reported 4.2 °C while heating and blamed a two-layer model. That was a data-reading mistake (10 Hz files read as 1 kHz). The settled result was not affected.
 
 ### Second chip
 

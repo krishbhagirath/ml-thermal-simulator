@@ -87,13 +87,23 @@ def unc() -> str:
 
 def physics() -> str:
     v = j("physics_validation.json")
-    t = [e for e in v["experiments"].values() if not e["used_for_fit"]]
-    big = max(t, key=lambda e: e["steady_rmse_c"])
-    rest = max(e["steady_rmse_c"] for e in t if e is not big)
-    return (f"Constants fitted on {len(v['fitted_on'])} experiments, then {len(t)} unseen heater layouts predicted from measured watts: "
-            f"**{v['test_steady_rmse_c']:.1f} °C** error once settled ({v['test_steady_percent_of_max_rise']:.1f}% of the largest rise), "
-            f"{v['test_heating_rmse_c']:.1f} °C while heating up. {len(t) - 1} of {len(t)} layouts are within {rest:.1f} °C; the exception is "
-            f"{big['power_step_w']:.0f} W across all heaters, off by {big['steady_rmse_c']:.1f} °C.")
+    a, b, c = v["A_fan_on"], v["B_fast_pulses"], v["C_new_cooling"]
+    return "\n".join([
+        "| Check on a chip with measured power | Error (°C) |", "|---|---|",
+        f"| {a['n_test']} unseen heater patterns, settled (rises up to {a['max_rise_c']:.0f} °C) | {a['settled_c']:.1f} |",
+        f"| The same patterns while heating up, seconds to minutes | {a['heating_c']:.1f} |",
+        f"| Fast pulses, 0.03 to 2 seconds, nothing refitted | {b['rmse_c']:.1f} |",
+        f"| **Fan switched off, only the cooling strength relearned**, {c['n_test']} unseen patterns | **{c['adapted_c']:.1f}** |",
+        f"| Fan switched off, not adapted | {c['not_adapted_c']:.1f} |",
+        f"| Fan switched off, average of the 4 sensors instead of physics | {c['sensor_average_c']:.1f} |"])
+
+
+def sensor() -> str:
+    c = j("sensor_baseline.json")["confirm"]
+    return "\n".join(["| Hottest point, 9 confirmation programs | Error (°C) |", "|---|---|",
+                      f"| Chip's hottest sensor as read | {c['hottest sensor as read']:.1f} |",
+                      f"| Hottest sensor after a straight-line correction | {c['hottest sensor, corrected']:.1f} |",
+                      f"| Ours | {c['ours']:.1f} |"])
 
 
 def chip2() -> str:
@@ -102,7 +112,7 @@ def chip2() -> str:
                      [f"| {n[0].upper() + n[1:]} | {np.mean([x['rmse'] for x in r.values()]):.2f} |" for n, r in c.items()])
 
 
-BLOCKS = {"main": main_table, "pairs": pairs, "few": few, "nosens": nosens, "unc": unc, "physics": physics, "chip2": chip2}
+BLOCKS = {"main": main_table, "pairs": pairs, "few": few, "nosens": nosens, "unc": unc, "physics": physics, "sensor": sensor, "chip2": chip2}
 
 if __name__ == "__main__":
     for f in (ROOT / "README.md", ROOT / "report" / "REPORT.md"):

@@ -1,0 +1,12 @@
+{
+ "dev": {
+  "hottest sensor as read": 4.208900207519532,
+  "hottest sensor, corrected": 1.4635418075298012,
+  "ours": 1.4303410425782204
+ },
+ "confirm": {
+  "hottest sensor as read": 5.690292714436849,
+  "hottest sensor, corrected": 1.922740821150593,
+  "ours": 1.597658923930592
+ }
+}

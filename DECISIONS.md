@@ -59,3 +59,9 @@ Format: ID · date · decision · alternatives · why · trade-offs.
 
 **D-018 · 2026-12-24 · Neural baselines get inputs clipped to ±5 standard deviations.** Without it the rebuilt ThermTransformer reached 22.7 °C on an unseen workload whose inputs lay up to 20 standard deviations out. Clipping is applied to all neural baselines so they are not weakened unfairly.
 
+**D-019 · 2026-12-24 · Direction: a physics tool that adapts to a laptop's own cooling.** The trained i7 model is tied to one chip in one rig. The heat solver is not: it needs a layout, watts and one cooling number, which sensors can supply. The go/no-go test passed on the thermal test chip: fan off, 11 unseen patterns, 22.0 °C error without adapting, 3.8 °C after refitting one number from total power and 4 sensors, 7.2 °C for a plain sensor average.
+
+**D-020 · 2026-12-24 · Correction: sampling rate of the test-chip files.** The heatsink files are 10 Hz (the authors' plot scripts and the paper's 30-minute steps); we had read them as 1 kHz. The "4.2 °C while heating, two layers are not enough" conclusion is withdrawn: with the right clock it is 1.6 °C, and 0.9 °C on the 1 kHz pulses with nothing refitted.
+
+**D-021 · 2026-12-24 · The map's value is location, not the hottest number.** On the i7's confirmation programs a straight-line-corrected hottest sensor is 1.9 °C off, the model 1.6 °C.
+

@@ -57,10 +57,31 @@ A physics simulator of the chip generates training examples, so the model starts
 | Each program counted once (ours) | ±10.9 °C | 99% | 18 of 19 | 85% |
 <!-- /auto -->
 
-### Is the physics right?
+### Is it better than just reading the sensor?
 
-Checked against a separate [thermal test chip](https://zenodo.org/records/3345878) whose heaters have measured power. <!-- auto:physics -->
-Constants fitted on 3 experiments, then 10 unseen heater layouts predicted from measured watts: **2.2 °C** error once settled (3.2% of the largest rise), 4.2 °C while heating up. 9 of 10 layouts are within 1.6 °C; the exception is 44 W across all heaters, off by 6.5 °C.
+<!-- auto:sensor -->
+| Hottest point, 9 confirmation programs | Error (°C) |
+|---|---|
+| Chip's hottest sensor as read | 5.7 |
+| Hottest sensor after a straight-line correction | 1.9 |
+| Ours | 1.6 |
+<!-- /auto -->
+
+Barely, for the single hottest number. The value of the map is showing *where* the heat is and how the rest of the chip looks, which sensors cannot.
+
+### Is the physics right, and does it adapt to other cooling?
+
+Checked on a separate [thermal test chip](https://zenodo.org/records/3345878) whose 16 heaters have measured power. The solver learns the chip from 3 patterns with the fan on. For the fan-off test it relearns one number, the cooling strength, from total power and 4 of the 16 sensors, as a laptop could.
+
+<!-- auto:physics -->
+| Check on a chip with measured power | Error (°C) |
+|---|---|
+| 10 unseen heater patterns, settled (rises up to 71 °C) | 2.7 |
+| The same patterns while heating up, seconds to minutes | 1.6 |
+| Fast pulses, 0.03 to 2 seconds, nothing refitted | 0.9 |
+| **Fan switched off, only the cooling strength relearned**, 11 unseen patterns | **3.8** |
+| Fan switched off, not adapted | 22.0 |
+| Fan switched off, average of the 4 sensors instead of physics | 7.2 |
 <!-- /auto -->
 
 ## Limitations
