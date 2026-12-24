@@ -30,13 +30,16 @@ BLOCKS = ("core0", "core1", "core2", "core3", "ring", "rest")
 
 def physical_inputs(cd: ChipData, sensors: bool = True) -> np.ndarray:
     """Causal features. With sensors: 4 core temperatures, package power, smoothed power, hottest core (last)."""
-    P = pcm.package_power_w(cd.X)[:, None]
+    i5 = cd.chip == "i5"
+    P = (pcm.i5_package_power_w(cd.X) if i5 else pcm.package_power_w(cd.X))[:, None]
 
     def ema(x, t):
         return pcm.causal_mean(x, cd.group, cd.frame, t)
 
+    if i5 and not sensors:
+        raise ValueError("sensor-free inputs are only defined for the i7")
     if sensors:
-        T = pcm.core_temp_c(cd.X)
+        T = pcm.i5_core_temp_c(cd.X) if i5 else pcm.core_temp_c(cd.X)
         return np.hstack([T, P, ema(P, 12), T.max(1, keepdims=True)])
     act = pcm.core_activity(cd.X)
     ex = act[:, :, 0]

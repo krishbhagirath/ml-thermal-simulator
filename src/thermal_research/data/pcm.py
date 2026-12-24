@@ -27,6 +27,19 @@ def thread_col(thread: int, name: str) -> int:
     return _THREAD0 + 16 * thread + THREAD_COLS.index(name)
 
 
+# i5-3337U (2 cores, 80 columns; official names in the dataset's DATASET_NOTES.md)
+I5_TEMP_COLS, I5_SOCKET_TEMP, I5_ENERGY_COL, I5_TJMAX_C = (39, 67), 23, 22, 105.0
+
+
+def i5_core_temp_c(X: np.ndarray) -> np.ndarray:
+    return I5_TJMAX_C - X[:, list(I5_TEMP_COLS)]
+
+
+def i5_package_power_w(X: np.ndarray) -> np.ndarray:
+    """The i5 log has no clock-tick column, so the documented 60 Hz interval is assumed."""
+    return X[:, I5_ENERGY_COL] * 60.0
+
+
 def interval_s(X: np.ndarray) -> np.ndarray:
     return X[:, 2] * 1e6 / TSC_HZ
 
