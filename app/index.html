@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chip heat map</title>
+<meta name="description" content="Draw a chip's heat map from its layout, its power and how well it is cooled.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* The page is a circuit board: solder-mask green, white silkscreen text, gold pads for anything you can grab. */
+:root {
+  --mask: #0d4537; --mask-low: #093529; --mask-high: #155846; --trace: #2a7560;
+  --silk: #f3f7f1; --silk-dim: #b5d0c4; --pad: #e0b95c; --pad-dark: #6b5013;
+  --font: "B612", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mask); color: var(--silk); font: 15px/1.5 var(--font); }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 20px 56px; display: grid; gap: 28px 40px;
+       grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr); align-items: start; }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 28px; align-items: baseline; }
+h1 { font-size: 27px; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: 17px; line-height: 1.3; margin: 0 0 10px; }
+p { margin: 0; max-width: 68ch; }
+.dim { color: var(--silk-dim); }
+.small { font-size: 13px; }
+
+.bench { position: sticky; top: 16px; }
+.package { position: relative; padding: 26px; background: var(--mask-low); border-radius: 4px; }
+.die { position: relative; width: 100%; touch-action: none; }
+.die canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.die svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pads rect { fill: var(--pad); }
+.block rect.body { fill: transparent; stroke: rgba(255,255,255,.62); vector-effect: non-scaling-stroke; stroke-width: 1; cursor: grab; }
+.block:hover rect.body, .block:focus rect.body, .block.picked rect.body { stroke: #fff; stroke-width: 2.5; }
+.block:focus { outline: none; }
+.block:focus-visible rect.body { stroke: var(--pad); stroke-width: 4; }
+.block text { fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.72); stroke-width: .16em; stroke-linejoin: round; pointer-events: none; font-family: var(--font); }
+.block rect.grip { fill: var(--pad); stroke: var(--pad-dark); vector-effect: non-scaling-stroke; cursor: nwse-resize; opacity: 0; }
+.block:hover rect.grip, .block:focus rect.grip, .block.picked rect.grip { opacity: 1; }
+.block.locked rect.body { cursor: default; }
+.hot circle { fill: none; stroke: #fff; vector-effect: non-scaling-stroke; stroke-width: 2; }
+.hot circle.halo { stroke: #000; stroke-width: 5; opacity: .55; }
+.hot { pointer-events: none; }
+.tip { position: absolute; pointer-events: none; background: #04150f; color: var(--silk); padding: 3px 8px; border-radius: 3px; font-size: 13px; white-space: nowrap; transform: translate(14px, -130%); display: none; z-index: 2; }
+
+.readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 22px; align-items: end; margin-top: 16px; }
+.readout .big { font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.readout .big.over { color: #ffd0b8; }
+.scale { margin-top: 16px; }
+.scale canvas { width: 100%; height: 12px; display: block; border-radius: 2px; }
+.scale div { display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+
+.panel { display: grid; gap: 28px; }
+.panel section { border-top: 2px solid var(--trace); padding-top: 14px; }
+label { display: block; }
+.row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.row output { font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+select, input[type=number], input[type=text] { font: inherit; color: var(--silk); background: var(--mask-low); border: 1px solid var(--trace); border-radius: 3px; padding: 6px 8px; min-width: 0; }
+select { width: 100%; padding: 9px 8px; }
+input[type=range] { width: 100%; accent-color: var(--pad); height: 26px; margin: 0; }
+button, .file { font: inherit; color: var(--silk); background: var(--mask-high); border: 1px solid var(--trace); border-radius: 3px; padding: 8px 14px; cursor: pointer; display: inline-block; }
+button:hover, .file:hover { border-color: var(--pad); }
+button.main, .file.main { background: var(--pad); border-color: var(--pad); color: #231a04; font-weight: 700; }
+button:disabled { opacity: .5; cursor: default; }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+:focus-visible, .file:focus-within { outline: 3px solid var(--pad); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 400; font-size: 13px; color: var(--silk-dim); padding: 0 6px 6px 0; }
+td { padding: 3px 6px 3px 0; vertical-align: middle; }
+td:nth-child(2) input { width: 74px; }
+td:nth-child(1) input { width: 100%; }
+td:nth-child(3), th:nth-child(3) { text-align: right; white-space: nowrap; }
+td:last-child { width: 34px; padding-right: 0; }
+td button { padding: 4px 9px; }
+tr.picked td { background: var(--mask-high); }
+.note { background: var(--mask-low); border-left: 4px solid var(--pad); padding: 10px 14px; margin-top: 12px; border-radius: 0 3px 3px 0; }
+.note.bad { border-left-color: #ff9d7a; }
+.note p + p { margin-top: 6px; }
+details summary { cursor: pointer; font-weight: 700; font-size: 17px; }
+details > * + * { margin-top: 10px; }
+details table td, details table th { padding: 5px 10px 5px 0; }
+details table td:nth-child(3) { text-align: left; }
+ol { margin: 0; padding-left: 20px; }
+ol li + li { margin-top: 6px; }
+a { color: var(--pad); }
+[hidden] { display: none !important; }
+@media (max-width: 880px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 40px; }
+  .bench { position: static; }
+  .package { padding: 18px; }
+}
+@media (prefers-reduced-motion: no-preference) { .hot circle:not(.halo) { animation: ping 1.1s ease-out 1; } @keyframes ping { from { stroke-width: 9; } } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Chip heat map</h1>
+    <p class="dim">Move the blocks, change their watts, and see where the chip gets hot.</p>
+  </header>
+
+  <div class="bench">
+    <div class="package">
+      <svg class="pads" id="pads" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></svg>
+      <div class="die" id="die">
+        <canvas id="map"></canvas>
+        <svg id="overlay" role="group" aria-label="Blocks on the chip. Arrow keys move a block; hold Shift to resize it."></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+    </div>
+    <div class="scale"><canvas id="bar" width="256" height="1" aria-hidden="true"></canvas><div><span id="lo"></span><span id="mid"></span><span id="hi"></span></div></div>
+    <div class="readout" aria-live="polite">
+      <div class="big" id="peak"></div>
+      <div><strong id="where"></strong><br><span class="dim" id="summary"></span></div>
+    </div>
+    <div class="note" id="compare" hidden></div>
+    <p class="dim small" style="margin-top:14px">The gold pads around the chip are one millimetre apart.</p>
+  </div>
+
+  <div class="panel">
+    <section style="border-top:0;padding-top:0">
+      <h2><label for="preset">Chip</label></h2>
+      <select id="preset"></select>
+      <p class="dim small" id="chipnote" style="margin-top:8px"></p>
+      <div id="cases" hidden style="margin-top:12px"><label for="case">Measured experiment</label><select id="case" style="margin-top:4px"></select></div>
+    </section>
+
+    <section>
+      <h2>Cooling</h2>
+      <label><span class="row"><span>Each watt warms the cooler by</span><output id="rOut"></output></span>
+        <input type="range" id="r" min="-1.2" max="2.4" step="0.01"></label>
+      <p class="dim small" id="rText"></p>
+      <label style="margin-top:12px"><span class="row"><span>Air temperature</span><output id="airOut"></output></span>
+        <input type="range" id="air" min="0" max="50" step="0.5"></label>
+      <div class="actions"><label class="file main">Learn it from my laptop<input type="file" id="log" accept=".csv,.txt"></label></div>
+      <div class="note" id="learned" hidden></div>
+      <details style="margin-top:14px"><summary style="font-size:15px">How to record your laptop</summary>
+        <ol class="small" id="how">
+          <li>Open HWiNFO in "Sensors-only" mode and press the button with the sheet and green plus to start logging.</li>
+          <li>Leave the laptop idle for 5 minutes, then run something heavy for at least 10 minutes.</li>
+          <li>Stop logging and open the CSV file here. It is read on this computer and never uploaded.</li>
+        </ol></details>
+    </section>
+
+    <section>
+      <div class="row"><h2>Blocks</h2><span class="dim" id="total"></span></div>
+      <table><thead><tr><th>Name</th><th>Watts</th><th>Hottest</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+      <div class="actions"><button id="add">Add block</button></div>
+    </section>
+
+    <section>
+      <h2>Try a design</h2>
+      <p class="dim small">Keep this layout as a reference, then change it and see the difference.</p>
+      <div class="actions"><button id="pin">Keep as reference</button><button id="cooler">Find a cooler arrangement</button></div>
+      <div class="actions"><button id="save">Save layout</button><label class="file">Open layout<input type="file" id="open" accept=".json"></label></div>
+    </section>
+
+    <section>
+      <details><summary>How far to trust this</summary>
+        <p>The heat engine was checked on a <a href="https://zenodo.org/records/3345878">test chip with 16 heaters</a> whose power and temperature were measured.</p>
+        <table id="trust"></table>
+        <p>On your own chip, expect larger errors. The layout is approximate, real chips have extra layers, and only the sensors can be checked. Use it to compare designs and find hot areas, not to approve one.</p>
+        <p>The engine ignores wiring when it rearranges blocks, assumes the chip is one even sheet, and shows steady heat rather than split-second spikes.</p>
+      </details>
+    </section>
+  </div>
+</main>
+<script src="heat.js"></script>
+<script src="logs.js"></script>
+<script src="testchip.js"></script>
+<script src="presets.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), SVG = "http://www.w3.org/2000/svg";
+// Inferno: even steps in lightness, readable with colour blindness, and the familiar look of a thermal image.
+const STOPS = ["#000004", "#1b0c41", "#4a0c6b", "#781c6d", "#a52c60", "#cf4446", "#ed6925", "#fb9b06", "#f7d13d", "#fcffa4"]
+  .map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+const LUT = Array.from({ length: 256 }, (_, i) => {
+  const u = (i / 255) * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(u)), f = u - k;
+  return STOPS[k].map((c, j) => Math.round(c + f * (STOPS[k + 1][j] - c)));
+});
+const TESTCHIP = {
+  id: "testchip", name: "Thermal test chip (compare with real measurements)", locked: true,
+  note: "Numbers on the chip are predicted, with the measured temperature in brackets. Cooling was learned from this experiment's own log.",
+  chip: TEST_CHIP.chip, cooling: { air: 25, resistance: 1 }, blocks: [],
+};
+const ALL = [...PRESETS, TESTCHIP];
+let state, result, picked = -1, pinned = null, measured = null, frame = 0;
+const deg = (v, d = 0) => `${v.toFixed(d)} °C`;
+
+function load(p) {
+  state = JSON.parse(JSON.stringify({ chip: p.chip, blocks: p.blocks, cooling: p.cooling, locked: !!p.locked }));
+  picked = -1; pinned = null; measured = null;
+  $("chipnote").textContent = p.note || "";
+  $("cases").hidden = p.id !== "testchip";
+  $("learned").hidden = true;
+  if (p.id === "testchip") return loadCase(+$("case").value || 0);
+  buildRows(); draw();
+}
+function loadCase(i) {
+  const c = TEST_CHIP.cases[i], s = state.chip.width / 4;
+  state.blocks = c.watts.map((w, k) => ({ name: `Spot ${k + 1}`, kind: "other", x: (k % 4) * s, y: Math.floor(k / 4) * s, w: s, h: s, watts: w }));
+  state.cooling = { air: c.air, resistance: c.resistance, cooler: c.cooler };
+  measured = c.measured;
+  buildRows(); draw();
+}
+function draw() { cancelAnimationFrame(frame); frame = requestAnimationFrame(render); }
+
+function render() {
+  const { chip, blocks, cooling } = state;
+  result = Heat.solve(chip, blocks, cooling);
+  const lo = Math.min(result.min, pinned ? pinned.min : Infinity), hi = Math.max(result.max, pinned ? pinned.max : -Infinity, lo + 8);
+  const cv = $("map"), g = cv.getContext("2d");
+  $("die").style.aspectRatio = `${chip.width} / ${chip.height}`;
+  if (cv.width !== result.w || cv.height !== result.h) { cv.width = result.w; cv.height = result.h; }
+  const img = g.createImageData(result.w, result.h);
+  for (let k = 0; k < result.T.length; k++) {
+    const c = LUT[Math.max(0, Math.min(255, Math.round(((result.T[k] - lo) / (hi - lo)) * 255)))];
+    img.data.set([c[0], c[1], c[2], 255], k * 4);
+  }
+  g.putImageData(img, 0, 0);
+  $("lo").textContent = deg(lo); $("mid").textContent = deg((lo + hi) / 2); $("hi").textContent = deg(hi);
+  overlay(); pads();
+
+  const inside = blocks.find((b) => result.hot.x >= b.x && result.hot.x <= b.x + b.w && result.hot.y >= b.y && result.hot.y <= b.y + b.h);
+  $("peak").textContent = deg(result.max);
+  $("peak").classList.toggle("over", result.max > 100);
+  $("where").textContent = result.max > 100 ? `Hottest in ${inside ? inside.name : "an open area"}. Most laptop chips slow down near 100 °C.` : `Hottest in ${inside ? inside.name : "an open area"}`;
+  $("summary").textContent = `${result.total.toFixed(1)} W in total. Coolest spot ${deg(result.min)}, cooler ${deg(result.cooler)}.`;
+  $("total").textContent = `${result.total.toFixed(1)} W in total`;
+  $("rOut").textContent = `${cooling.resistance.toFixed(cooling.resistance < 1 ? 2 : 1)} °C`;
+  $("airOut").textContent = deg(cooling.air, cooling.air % 1 ? 1 : 0);
+  $("r").value = Math.log(cooling.resistance); $("air").value = cooling.air;
+  const r = cooling.resistance;
+  $("rText").textContent = cooling.learned ? "Learned from your laptop's own readings." : r < 0.6 ? "Strong cooling, like a desktop tower cooler." : r < 1.6 ? "Good cooling with a fan. The test chip measured about 1." : r < 3.2 ? "Typical guess for a thin laptop. Learn yours below to replace it." : "Weak cooling. The test chip measured about 4 with its fan off.";
+  hottest().forEach((t, i) => { const el = document.querySelector(`#rows tr[data-i="${i}"] .t`); if (el) el.textContent = deg(t); });
+  if (pinned) {
+    const d = result.max - pinned.max, box = $("compare");
+    box.hidden = false;
+    box.textContent = Math.abs(d) < 0.05 ? `Same hottest temperature as the reference (${deg(pinned.max, 1)}).` : `${Math.abs(d).toFixed(1)} °C ${d < 0 ? "cooler" : "hotter"} than the reference (${deg(pinned.max, 1)}).`;
+  } else $("compare").hidden = true;
+}
+function hottest() {
+  return state.blocks.map((b) => {
+    let m = -Infinity;
+    for (let i = Math.max(0, Math.floor(b.y / result.dy)); i < Math.min(result.h, Math.ceil((b.y + b.h) / result.dy)); i++)
+      for (let j = Math.max(0, Math.floor(b.x / result.dx)); j < Math.min(result.w, Math.ceil((b.x + b.w) / result.dx)); j++) m = Math.max(m, result.T[i * result.w + j]);
+    return Number.isFinite(m) ? m : result.cooler;
+  });
+}
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(SVG, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function overlay() {
+  const s = $("overlay"), { width: W, height: H } = state.chip, focus = document.activeElement?.dataset?.block;
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  s.replaceChildren();
+  state.blocks.forEach((b, i) => {
+    const gp = el("g", { class: `block${i === picked ? " picked" : ""}${state.locked ? " locked" : ""}`, tabindex: 0, "data-block": i, role: "img", "aria-label": `${b.name}, ${(+b.watts || 0).toFixed(1)} watts` }, s);
+    el("rect", { class: "body", x: b.x, y: b.y, width: b.w, height: b.h }, gp);
+    const tall = b.h > b.w * 1.6 && b.w < W * 0.1;
+    const fs = Math.min(W * 0.03, (tall ? b.h : b.w) / Math.max(5, b.name.length * 0.62), (tall ? b.w : b.h) / 2.7), cx = b.x + b.w / 2;
+    let cy = b.y + b.h / 2, placed = false;
+    // keep the label clear of the hotspot ring
+    if (!tall && Math.abs(result.hot.x - cx) < fs * 2.6 && Math.abs(result.hot.y - cy) < fs * 1.9 && b.h > fs * 6.5) cy = result.hot.y + (result.hot.y > cy ? -2.6 : 2.9) * fs;
+    else if (!tall && b.h <= fs * 6.5 && Math.abs(result.hot.x - cx) < fs * 5 && b.w > fs * 14) placed = label(result.hot.x + (result.hot.x > cx ? -5.5 : 5.5) * fs, b.y + b.h / 2);
+    if (!placed) label(cx, cy);
+    function label(cx, cy) { if (fs > W * 0.009) {
+      const t = el("text", { x: cx, y: cy, "text-anchor": "middle", "font-size": fs, ...(tall ? { transform: `rotate(-90 ${cx} ${cy})` } : {}) }, gp);
+      const here = Heat.at(result, b.x + b.w / 2, b.y + b.h / 2);
+      const lines = measured ? [`${here.toFixed(0)}°`, `(${measured[i].toFixed(0)}°)`] : [b.name, `${(+b.watts || 0).toFixed(1)} W`];
+      lines.forEach((l, k) => { const sp = el("tspan", { x: cx, dy: k ? "1.2em" : "-0.15em" }, t); sp.textContent = l; });
+    } return true; }
+    if (!state.locked) { const q = W * 0.017; el("rect", { class: "grip", x: b.x + b.w - q, y: b.y + b.h - q, width: q, height: q }, gp); }
+  });
+  const h = el("g", { class: "hot" }, s), rad = W * 0.016;
+  el("circle", { class: "halo", cx: result.hot.x, cy: result.hot.y, r: rad }, h);
+  el("circle", { cx: result.hot.x, cy: result.hot.y, r: rad }, h);
+  if (focus !== undefined) s.querySelector(`[data-block="${focus}"]`)?.focus({ preventScroll: true });
+}
+function pads() {
+  const s = $("pads"), box = s.getBoundingClientRect(), die = $("die").getBoundingClientRect();
+  s.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+  s.replaceChildren();
+  const x0 = die.left - box.left, y0 = die.top - box.top, mm = die.width / state.chip.width, l = 10, t = Math.max(2, mm * 0.28);
+  for (let i = 0; i < Math.floor(state.chip.width); i++) for (const y of [y0 - 5 - l, y0 + die.height + 5]) el("rect", { x: x0 + (i + 0.5) * mm - t / 2, y, width: t, height: l, rx: 1 }, s);
+  for (let i = 0; i < Math.floor(state.chip.height); i++) for (const x of [x0 - 5 - l, x0 + die.width + 5]) el("rect", { x, y: y0 + (i + 0.5) * mm - t / 2, width: l, height: t, rx: 1 }, s);
+}
+function buildRows() {
+  const tb = $("rows");
+  tb.replaceChildren();
+  state.blocks.forEach((b, i) => {
+    const tr = document.createElement("tr");
+    tr.dataset.i = i;
+    tr.innerHTML = `<td><input type="text" aria-label="Block name"></td><td><input type="number" min="0" max="500" step="0.1" aria-label="Watts"></td><td class="t"></td><td><button aria-label="Remove block" title="Remove block">×</button></td>`;
+    const [name, watts] = tr.querySelectorAll("input");
+    name.value = b.name; watts.value = +(+b.watts).toFixed(2);
+    name.disabled = tr.querySelector("button").disabled = state.locked;
+    name.oninput = () => { b.name = name.value; draw(); };
+    watts.oninput = () => { b.watts = Math.max(0, parseFloat(watts.value) || 0); forgetLog(); draw(); };
+    name.onfocus = watts.onfocus = () => pick(i);
+    tr.querySelector("button").onclick = () => { state.blocks.splice(i, 1); picked = -1; buildRows(); draw(); };
+    tb.appendChild(tr);
+  });
+}
+function forgetLog() { delete state.cooling.cooler; } // a changed design is shown fully warmed up
+function pick(i) {
+  picked = i;
+  document.querySelectorAll("#rows tr").forEach((r) => r.classList.toggle("picked", +r.dataset.i === i));
+  document.querySelectorAll(".block").forEach((r) => r.classList.toggle("picked", +r.dataset.block === i));
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function fitIn(b) {
+  const { width: W, height: H } = state.chip;
+  b.w = clamp(b.w, 0.2, W); b.h = clamp(b.h, 0.2, H); b.x = clamp(b.x, 0, W - b.w); b.y = clamp(b.y, 0, H - b.h);
+}
+let drag = null;
+const mm = (e) => { const r = $("die").getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * state.chip.width, ((e.clientY - r.top) / r.height) * state.chip.height]; };
+$("overlay").addEventListener("pointerdown", (e) => {
+  const g = e.target.closest(".block");
+  if (!g) return;
+  const i = +g.dataset.block;
+  pick(i);
+  if (state.locked) return;
+  drag = { i, resize: e.target.classList.contains("grip"), from: mm(e), was: { ...state.blocks[i] } };
+  $("die").setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+$("die").addEventListener("pointermove", (e) => {
+  const [x, y] = mm(e), tip = $("tip");
+  if (drag) {
+    const b = state.blocks[drag.i], dx = x - drag.from[0], dy = y - drag.from[1];
+    if (drag.resize) { b.w = drag.was.w + dx; b.h = drag.was.h + dy; b.w = Math.min(b.w, state.chip.width - b.x); b.h = Math.min(b.h, state.chip.height - b.y); }
+    else { b.x = drag.was.x + dx; b.y = drag.was.y + dy; }
+    fitIn(b); draw();
+  }
+  const on = result && x >= 0 && y >= 0 && x <= state.chip.width && y <= state.chip.height;
+  tip.style.display = on ? "block" : "none";
+  if (on) { const r = $("die").getBoundingClientRect(); tip.textContent = deg(Heat.at(result, x, y), 1); tip.style.left = `${Math.min(e.clientX - r.left, r.width - 80)}px`; tip.style.top = `${Math.max(34, e.clientY - r.top)}px`; }
+});
+$("die").addEventListener("pointerleave", () => ($("tip").style.display = "none"));
+for (const t of ["pointerup", "pointercancel"]) $("die").addEventListener(t, () => (drag = null));
+$("overlay").addEventListener("keydown", (e) => {
+  const i = e.target.dataset?.block, step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (i === undefined || state.locked || !step) return;
+  e.preventDefault();
+  const b = state.blocks[+i];
+  if (e.shiftKey) { b.w += step[0] * 0.1; b.h += step[1] * 0.1; } else { b.x += step[0] * 0.1; b.y += step[1] * 0.1; }
+  pick(+i); fitIn(b); draw();
+});
+$("overlay").addEventListener("focusin", (e) => { const i = e.target.dataset?.block; if (i !== undefined) pick(+i); });
+
+ALL.forEach((p) => $("preset").add(new Option(p.name, p.id)));
+TEST_CHIP.cases.forEach((c, i) => $("case").add(new Option(c.name, i)));
+$("preset").onchange = () => load(ALL.find((p) => p.id === $("preset").value));
+$("case").onchange = () => loadCase(+$("case").value);
+$("r").oninput = () => { state.cooling.resistance = Math.exp(+$("r").value); delete state.cooling.learned; forgetLog(); $("learned").hidden = true; draw(); };
+$("air").oninput = () => { state.cooling.air = +$("air").value; delete state.cooling.learned; forgetLog(); $("learned").hidden = true; draw(); };
+$("add").onclick = () => {
+  const s = Math.min(state.chip.width, state.chip.height) * 0.22;
+  state.blocks.push({ name: `Block ${state.blocks.length + 1}`, kind: "other", x: (state.chip.width - s) / 2, y: (state.chip.height - s) / 2, w: s, h: s, watts: 2 });
+  buildRows(); pick(state.blocks.length - 1); draw();
+};
+$("pin").onclick = () => {
+  if (pinned) { pinned = null; $("pin").textContent = "Keep as reference"; } else { pinned = { max: result.max, min: result.min }; $("pin").textContent = "Remove reference"; }
+  draw();
+};
+$("cooler").onclick = () => {
+  const btn = $("cooler");
+  btn.disabled = true; btn.textContent = "Searching";
+  if (!pinned) { pinned = { max: result.max, min: result.min }; $("pin").textContent = "Remove reference"; }
+  setTimeout(() => {
+    const before = result.max, found = search(state);
+    btn.disabled = false; btn.textContent = "Find a cooler arrangement";
+    if (found.max < before - 0.1) { state.blocks = found.blocks; buildRows(); draw(); }
+    else { render(); $("compare").hidden = false; $("compare").textContent = "No cooler arrangement was found by moving these blocks."; }
+  }, 30);
+};
+function search(s) {
+  const { width: W, height: H } = s.chip, gap = 0.02, copy = (b) => b.map((x) => ({ ...x }));
+  const clash = (bs, i) => bs.some((o, k) => k !== i && bs[i].x < o.x + o.w - gap && o.x < bs[i].x + bs[i].w - gap && bs[i].y < o.y + o.h - gap && o.y < bs[i].y + bs[i].h - gap);
+  const score = (b) => Heat.solve(s.chip, b, s.cooling, 40).max, inside = (b) => b.x >= 0 && b.y >= 0 && b.x + b.w <= W + 1e-6 && b.y + b.h <= H + 1e-6;
+  let now = copy(s.blocks), nowS = score(now), best = now, bestS = nowS;
+  const t0 = performance.now(), span = 1800;
+  while (performance.now() - t0 < span) {
+    const heat = 1 - (performance.now() - t0) / span, b = copy(now), i = Math.floor(Math.random() * b.length);
+    if (Math.random() < 0.45) { // swap two blocks, keeping their centres
+      const j = Math.floor(Math.random() * b.length), a = b[i], c = b[j];
+      if (i === j) continue;
+      const ca = [a.x + a.w / 2, a.y + a.h / 2], cc = [c.x + c.w / 2, c.y + c.h / 2];
+      a.x = clamp(cc[0] - a.w / 2, 0, W - a.w); a.y = clamp(cc[1] - a.h / 2, 0, H - a.h); c.x = clamp(ca[0] - c.w / 2, 0, W - c.w); c.y = clamp(ca[1] - c.h / 2, 0, H - c.h);
+      if (clash(b, i) || clash(b, j)) continue;
+    } else {
+      b[i].x = clamp(b[i].x + (Math.random() - 0.5) * W * heat, 0, W - b[i].w); b[i].y = clamp(b[i].y + (Math.random() - 0.5) * H * heat, 0, H - b[i].h);
+      if (!inside(b[i]) || clash(b, i)) continue;
+    }
+    const v = score(b);
+    if (v < nowS || Math.random() < Math.exp((nowS - v) / (0.02 + 1.5 * heat))) { now = b; nowS = v; }
+    if (v < bestS) { best = b; bestS = v; }
+  }
+  return { blocks: best, max: Heat.solve(s.chip, best, s.cooling).max };
+}
+$("save").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ chip: state.chip, cooling: { air: state.cooling.air, resistance: state.cooling.resistance }, blocks: state.blocks }, null, 1)], { type: "application/json" }));
+  a.download = "chip-layout.json"; a.click(); URL.revokeObjectURL(a.href);
+};
+$("open").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()), n = (v, a, b) => { if (!Number.isFinite(+v)) throw 0; return clamp(+v, a, b); };
+    const chip = { width: n(d.chip.width, 1, 200), height: n(d.chip.height, 1, 200), sheet: n(d.chip.sheet ?? 0.05, 0.001, 5), contact: n(d.chip.contact ?? 22000, 100, 1e6) };
+    const blocks = d.blocks.slice(0, 60).map((b, i) => ({ name: String(b.name ?? `Block ${i + 1}`).slice(0, 40), kind: String(b.kind ?? "other"), x: n(b.x, 0, 200), y: n(b.y, 0, 200), w: n(b.w, 0.1, 200), h: n(b.h, 0.1, 200), watts: n(b.watts ?? 0, 0, 1000) }));
+    load({ id: "file", chip, blocks, cooling: { air: n(d.cooling?.air ?? 25, 0, 50), resistance: n(d.cooling?.resistance ?? 2.5, 0.3, 11) }, note: `Opened from ${f.name}.` });
+  } catch { say("learned", ["That file is not a saved chip layout. Choose a JSON file made with \"Save layout\"."], true); }
+};
+function say(id, lines, bad) {
+  const box = $(id);
+  box.hidden = false; box.classList.toggle("bad", !!bad);
+  box.replaceChildren(...lines.map((l) => Object.assign(document.createElement("p"), { textContent: l })));
+}
+$("log").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const buf = await f.arrayBuffer();
+    let text;
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch { text = new TextDecoder("windows-1252").decode(buf); }
+    useLog(Logs.read(text));
+  } catch (err) { say("learned", [err.message], true); }
+};
+/* Learn the cooling, then work out each core's watts from its own sensor. The two depend on each other, so repeat. */
+function useLog(log) {
+  if (state.locked) throw new Error("Choose your laptop's chip first, then open the log.");
+  const { chip, blocks } = state, key = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const groups = { core: blocks.flatMap((b, i) => (b.kind === "core" ? [i] : [])), graphics: blocks.flatMap((b, i) => (b.kind === "graphics" ? [i] : [])), other: blocks.flatMap((b, i) => (b.kind === "other" ? [i] : [])) };
+  const share = (idx, watts) => { const s = idx.reduce((a, i) => a + +blocks[i].watts, 0); idx.forEach((i) => (blocks[i].watts = s > 0 ? (blocks[i].watts * watts) / s : watts / idx.length)); };
+  const sensors = [];
+  log.cores.forEach((c) => { const i = blocks.findIndex((b) => key(b.name) === key(c.name) || key(b.sensor || "") === key(c.name)); if (i >= 0 && Number.isFinite(c.now) && !sensors.some((s) => s.block === i)) sensors.push({ block: i, celsius: c.now }); });
+  const total = log.split.total, known = Number.isFinite(log.split.cores) && log.split.cores <= total * 1.05;
+  const cores = groups.core.length ? (known ? log.split.cores : total * 0.75) : 0, gfx = groups.graphics.length ? (Number.isFinite(log.split.graphics) ? log.split.graphics : total * 0.05) : 0;
+  share(groups.core, cores); share(groups.graphics, gfx); share(groups.other, Math.max(0, total - cores - gfx));
+  let c;
+  for (let k = 0; k < 3; k++) {
+    const one = Heat.solve(chip, blocks, { cooler: 0 });
+    c = Heat.learnCooling(log, one.max / Math.max(one.total, 1e-6));
+    if (sensors.length >= 2) Heat.inferWatts(chip, blocks, c.cooler, sensors, cores, groups.core).forEach((w, j) => (blocks[groups.core[j]].watts = w));
+  }
+  state.cooling = { air: clamp(c.air, 0, 50), resistance: clamp(c.resistance, 0.31, 11), cooler: c.cooler, learned: true };
+  const done = c.settled > 0.9 && c.heavySeconds > 300;
+  const lines = [`Learned from ${Math.round(log.seconds.at(-1) / 60)} minutes of ${log.source} readings: each watt warms your cooler by ${c.resistance.toFixed(1)} °C. The fit is within ${c.error.toFixed(1)} °C of your sensors.`];
+  if (sensors.length >= 2) lines.push(`Watts per core were worked out from ${sensors.length} core sensors.`);
+  else lines.push("Core sensors in the log did not match this layout's core names, so power is shared between cores as before.");
+  if (!done) lines.push("The recording ended before the laptop finished warming up. This map shows that moment; the settled temperature could be higher. Record at least 10 minutes of heavy work for a better result.");
+  buildRows(); render(); say("learned", lines, !done);
+}
+(() => {
+  const g = $("bar").getContext("2d");
+  LUT.forEach((c, i) => { g.fillStyle = `rgb(${c})`; g.fillRect(i, 0, 1, 1); });
+  const t = [["Check", "Typical error"], ["Whole map, after learning the cooling from a full recording", "1.3 °C"], ["Hottest spot", "0.9 °C"], ["The same, using only 4 sensors", "7.7 °C"], ["Whole map, recording cut short", "3.3 °C"], ["Watts in each spot, worked out from sensors", "0.15 W"]];
+  $("trust").innerHTML = t.map((r, i) => `<tr>${r.map((c) => (i ? `<td>${c}</td>` : `<th>${c}</th>`)).join("")}</tr>`).join("");
+})();
+addEventListener("resize", () => pads());
+load(ALL[0]);
+</script>
+</body>
+</html>
