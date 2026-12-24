@@ -4,6 +4,8 @@ Given what an Intel i7-8650U reports about itself (four core temperatures and it
 
 ![Camera vs prediction](results/figures/examples.png)
 
+*The three confirmation programs with the strongest heat patterns (not the lowest errors), one frame each. The predicted maps come from models that never saw that program.*
+
 ## Results
 
 Nine programs were locked away while the models were designed, then scored once. Brackets are 95% intervals over programs.
