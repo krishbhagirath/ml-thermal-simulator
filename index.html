@@ -139,9 +139,11 @@ a { color: var(--pad); }
       <div class="note" id="learned" hidden></div>
       <details style="margin-top:14px"><summary style="font-size:15px">How to record your laptop</summary>
         <ol class="small" id="how">
-          <li>Open HWiNFO in "Sensors-only" mode and press the button with the sheet and green plus to start logging.</li>
-          <li>Leave the laptop idle for 5 minutes, then run something heavy for at least 10 minutes.</li>
-          <li>Stop logging and open the CSV file here. It is read on this computer and never uploaded.</li>
+          <li>Get the newest portable HWiNFO for Windows from <a href="https://www.hwinfo.com/download/">hwinfo.com</a>. It is free for personal use and asks for administrator permission, because it reads the sensors directly.</li>
+          <li>Plug the laptop in. Start HWiNFO, tick "Sensors-only" and press Start.</li>
+          <li>Press the green plus at the bottom right, choose a file name, and save. Logging has begun.</li>
+          <li>Leave the laptop alone for 5 minutes, then run something heavy for at least 10 minutes, such as exporting a video or a demanding game.</li>
+          <li>Press the red cross to stop, then open the file with the button above. It is read on this computer and never uploaded.</li>
         </ol></details>
     </section>
 
@@ -193,7 +195,7 @@ let state, result, picked = -1, pinned = null, measured = null, frame = 0;
 const deg = (v, d = 0) => `${v.toFixed(d)} °C`;
 
 function load(p) {
-  state = JSON.parse(JSON.stringify({ chip: p.chip, blocks: p.blocks, cooling: p.cooling, locked: !!p.locked }));
+  state = JSON.parse(JSON.stringify({ chip: p.chip, blocks: p.blocks, cooling: p.cooling, locked: !!p.locked, limit: p.limit || 100 }));
   picked = -1; pinned = null; measured = null;
   $("chipnote").textContent = p.note || "";
   $("cases").hidden = p.id !== "testchip";
@@ -228,8 +230,9 @@ function render() {
 
   const inside = blocks.find((b) => result.hot.x >= b.x && result.hot.x <= b.x + b.w && result.hot.y >= b.y && result.hot.y <= b.y + b.h);
   $("peak").textContent = deg(result.max);
-  $("peak").classList.toggle("over", result.max > 100);
-  $("where").textContent = result.max > 100 ? `Hottest in ${inside ? inside.name : "an open area"}. Most laptop chips slow down near 100 °C.` : `Hottest in ${inside ? inside.name : "an open area"}`;
+  const over = result.max > state.limit;
+  $("peak").classList.toggle("over", over);
+  $("where").textContent = over ? `Hottest in ${inside ? inside.name : "an open area"}. This chip slows itself down near ${state.limit} °C, so it would not stay this hot.` : `Hottest in ${inside ? inside.name : "an open area"}`;
   $("summary").textContent = `${result.total.toFixed(1)} W in total. Coolest spot ${deg(result.min)}, cooler ${deg(result.cooler)}.`;
   $("total").textContent = `${result.total.toFixed(1)} W in total`;
   $("rOut").textContent = `${cooling.resistance.toFixed(cooling.resistance < 1 ? 2 : 1)} °C`;
@@ -265,25 +268,37 @@ function overlay() {
   state.blocks.forEach((b, i) => {
     const gp = el("g", { class: `block${i === picked ? " picked" : ""}${state.locked ? " locked" : ""}`, tabindex: 0, "data-block": i, role: "img", "aria-label": `${b.name}, ${(+b.watts || 0).toFixed(1)} watts` }, s);
     el("rect", { class: "body", x: b.x, y: b.y, width: b.w, height: b.h }, gp);
-    const tall = b.h > b.w * 1.6 && b.w < W * 0.1;
-    const fs = Math.min(W * 0.03, (tall ? b.h : b.w) / Math.max(5, b.name.length * 0.62), (tall ? b.w : b.h) / 2.7), cx = b.x + b.w / 2;
-    let cy = b.y + b.h / 2, placed = false;
-    // keep the label clear of the hotspot ring
-    if (!tall && Math.abs(result.hot.x - cx) < fs * 2.6 && Math.abs(result.hot.y - cy) < fs * 1.9 && b.h > fs * 6.5) cy = result.hot.y + (result.hot.y > cy ? -2.6 : 2.9) * fs;
-    else if (!tall && b.h <= fs * 6.5 && Math.abs(result.hot.x - cx) < fs * 5 && b.w > fs * 14) placed = label(result.hot.x + (result.hot.x > cx ? -5.5 : 5.5) * fs, b.y + b.h / 2);
-    if (!placed) label(cx, cy);
-    function label(cx, cy) { if (fs > W * 0.009) {
-      const t = el("text", { x: cx, y: cy, "text-anchor": "middle", "font-size": fs, ...(tall ? { transform: `rotate(-90 ${cx} ${cy})` } : {}) }, gp);
-      const here = Heat.at(result, b.x + b.w / 2, b.y + b.h / 2);
-      const lines = measured ? [`${here.toFixed(0)}°`, `(${measured[i].toFixed(0)}°)`] : [b.name, `${(+b.watts || 0).toFixed(1)} W`];
-      lines.forEach((l, k) => { const sp = el("tspan", { x: cx, dy: k ? "1.2em" : "-0.15em" }, t); sp.textContent = l; });
-    } return true; }
+    drawLabel(gp, b, i, W);
     if (!state.locked) { const q = W * 0.017; el("rect", { class: "grip", x: b.x + b.w - q, y: b.y + b.h - q, width: q, height: q }, gp); }
   });
   const h = el("g", { class: "hot" }, s), rad = W * 0.016;
   el("circle", { class: "halo", cx: result.hot.x, cy: result.hot.y, r: rad }, h);
   el("circle", { cx: result.hot.x, cy: result.hot.y, r: rad }, h);
   if (focus !== undefined) s.querySelector(`[data-block="${focus}"]`)?.focus({ preventScroll: true });
+}
+/* The biggest readable label that fits: sideways in narrow blocks, name on two lines if that helps, clear of the hotspot ring. */
+function drawLabel(parent, b, i, W) {
+  const watts = `${(+b.watts || 0).toFixed(1)} W`, middle = [b.x + b.w / 2, b.y + b.h / 2], ring = W * 0.024;
+  const words = b.name.split(" "), half = Math.ceil(words.length / 2);
+  const choices = measured ? [[`${Heat.at(result, ...middle).toFixed(0)}°`, `(${measured[i].toFixed(0)}°)`]]
+    : [[b.name, watts], ...(words.length > 1 ? [[words.slice(0, half).join(" "), words.slice(half).join(" "), watts]] : [])];
+  const hotIn = result.hot.x > b.x && result.hot.x < b.x + b.w && result.hot.y > b.y && result.hot.y < b.y + b.h;
+  const spaces = [{ x: b.x, y: b.y, w: b.w, h: b.h }];
+  if (hotIn) { // use the largest free part beside the ring
+    const { x, y } = result.hot;
+    spaces.splice(0, 1, { x: b.x, y: b.y, w: b.w, h: y - ring - b.y }, { x: b.x, y: y + ring, w: b.w, h: b.y + b.h - y - ring },
+      { x: b.x, y: b.y, w: x - ring - b.x, h: b.h }, { x: x + ring, y: b.y, w: b.x + b.w - x - ring, h: b.h });
+  }
+  let best = null;
+  for (const r of spaces) for (const lines of choices) for (const side of [false, true]) {
+    const long = Math.max(...lines.map((l) => l.length)), across = side ? r.h : r.w, down = side ? r.w : r.h;
+    const fs = Math.min(W * 0.03, across / (long * 0.6 + 0.8), down / (lines.length * 1.2 + 0.3)) * (side ? 0.8 : 1);
+    if (r.w > 0 && r.h > 0 && (!best || fs > best.fs * 1.04)) best = { fs, lines, side, x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  }
+  if (!best || best.fs < W * 0.008) return;
+  const { fs, lines, side, x, y } = best;
+  const t = el("text", { x, y, "text-anchor": "middle", "font-size": fs, ...(side ? { transform: `rotate(-90 ${x} ${y})` } : {}) }, parent);
+  lines.forEach((l, k) => { const sp = el("tspan", { x, y: y + (k - (lines.length - 1) / 2) * fs * 1.2 + fs * 0.35 }, t); sp.textContent = l; });
 }
 function pads() {
   const s = $("pads"), box = s.getBoundingClientRect(), die = $("die").getBoundingClientRect();
@@ -409,7 +424,7 @@ function search(s) {
 }
 $("save").onclick = () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ chip: state.chip, cooling: { air: state.cooling.air, resistance: state.cooling.resistance }, blocks: state.blocks }, null, 1)], { type: "application/json" }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ chip: state.chip, cooling: { air: state.cooling.air, resistance: state.cooling.resistance }, blocks: state.blocks, limit: state.limit }, null, 1)], { type: "application/json" }));
   a.download = "chip-layout.json"; a.click(); URL.revokeObjectURL(a.href);
 };
 $("open").onchange = async (e) => {
@@ -419,8 +434,8 @@ $("open").onchange = async (e) => {
   try {
     const d = JSON.parse(await f.text()), n = (v, a, b) => { if (!Number.isFinite(+v)) throw 0; return clamp(+v, a, b); };
     const chip = { width: n(d.chip.width, 1, 200), height: n(d.chip.height, 1, 200), sheet: n(d.chip.sheet ?? 0.05, 0.001, 5), contact: n(d.chip.contact ?? 22000, 100, 1e6) };
-    const blocks = d.blocks.slice(0, 60).map((b, i) => ({ name: String(b.name ?? `Block ${i + 1}`).slice(0, 40), kind: String(b.kind ?? "other"), x: n(b.x, 0, 200), y: n(b.y, 0, 200), w: n(b.w, 0.1, 200), h: n(b.h, 0.1, 200), watts: n(b.watts ?? 0, 0, 1000) }));
-    load({ id: "file", chip, blocks, cooling: { air: n(d.cooling?.air ?? 25, 0, 50), resistance: n(d.cooling?.resistance ?? 2.5, 0.3, 11) }, note: `Opened from ${f.name}.` });
+    const blocks = d.blocks.slice(0, 60).map((b, i) => ({ name: String(b.name ?? `Block ${i + 1}`).slice(0, 40), kind: String(b.kind ?? "other"), ...(Array.isArray(b.sensors) ? { sensors: b.sensors.slice(0, 64).map(String) } : {}), x: n(b.x, 0, 200), y: n(b.y, 0, 200), w: n(b.w, 0.1, 200), h: n(b.h, 0.1, 200), watts: n(b.watts ?? 0, 0, 1000) }));
+    load({ id: "file", chip, blocks, limit: n(d.limit ?? 100, 40, 200), cooling: { air: n(d.cooling?.air ?? 25, 0, 50), resistance: n(d.cooling?.resistance ?? 2.5, 0.3, 11) }, note: `Opened from ${f.name}.` });
   } catch { say("learned", ["That file is not a saved chip layout. Choose a JSON file made with \"Save layout\"."], true); }
 };
 function say(id, lines, bad) {
@@ -445,15 +460,19 @@ function useLog(log) {
   const { chip, blocks } = state, key = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const groups = { core: blocks.flatMap((b, i) => (b.kind === "core" ? [i] : [])), graphics: blocks.flatMap((b, i) => (b.kind === "graphics" ? [i] : [])), other: blocks.flatMap((b, i) => (b.kind === "other" ? [i] : [])) };
   const share = (idx, watts) => { const s = idx.reduce((a, i) => a + +blocks[i].watts, 0); idx.forEach((i) => (blocks[i].watts = s > 0 ? (blocks[i].watts * watts) / s : watts / idx.length)); };
-  const sensors = [];
-  log.cores.forEach((c) => { const i = blocks.findIndex((b) => key(b.name) === key(c.name) || key(b.sensor || "") === key(c.name)); if (i >= 0 && Number.isFinite(c.now) && !sensors.some((s) => s.block === i)) sensors.push({ block: i, celsius: c.now }); });
+  const sensors = []; // one reading per block: the average of the core sensors that sit in it
+  blocks.forEach((b, i) => {
+    const names = (b.sensors || [b.name]).map(key), v = log.cores.filter((c) => names.includes(key(c.name)) && Number.isFinite(c.now)).map((c) => c.now);
+    if (v.length) sensors.push({ block: i, celsius: v.reduce((p, q) => p + q, 0) / v.length });
+  });
   const total = log.split.total, known = Number.isFinite(log.split.cores) && log.split.cores <= total * 1.05;
   const cores = groups.core.length ? (known ? log.split.cores : total * 0.75) : 0, gfx = groups.graphics.length ? (Number.isFinite(log.split.graphics) ? log.split.graphics : total * 0.05) : 0;
   share(groups.core, cores); share(groups.graphics, gfx); share(groups.other, Math.max(0, total - cores - gfx));
   let c;
   for (let k = 0; k < 3; k++) {
     const one = Heat.solve(chip, blocks, { cooler: 0 });
-    c = Heat.learnCooling(log, one.max / Math.max(one.total, 1e-6));
+    const seen = sensors.map((q) => Heat.at(one, blocks[q.block].x + blocks[q.block].w / 2, blocks[q.block].y + blocks[q.block].h / 2));
+    c = Heat.learnCooling(log, (seen.length ? Math.max(...seen) : one.max) / Math.max(one.total, 1e-6));
     if (sensors.length >= 2) Heat.inferWatts(chip, blocks, c.cooler, sensors, cores, groups.core).forEach((w, j) => (blocks[groups.core[j]].watts = w));
   }
   state.cooling = { air: clamp(c.air, 0, 50), resistance: clamp(c.resistance, 0.31, 11), cooler: c.cooler, learned: true };
