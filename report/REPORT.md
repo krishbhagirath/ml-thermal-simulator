@@ -30,9 +30,20 @@ So this tests the *architecture on our data*. It is not a reproduction of the 0.
 ## 4. Results
 
 <!-- auto:main -->
+| Model | Unseen programs, map error (°C) | Hottest point error (°C) | Random frames (°C) |
+|---|---|---|---|
+| **Ours** (7 physical inputs, chip layout) | 1.39 [0.98, 1.85] | 1.60 | 1.07 |
+| Ours without the chip layout | 1.40 [1.01, 1.86] | 1.65 | 1.02 |
+| Linear model, all 170 columns | 1.84 [1.39, 2.29] | 2.40 | 0.75 |
+| Average map | 19.60 [16.01, 23.50] | 24.60 | 15.28 |
+| Copy the nearest frame (no model) | not possible | – | 0.22 |
 <!-- /auto -->
 
 <!-- auto:pairs -->
+| Comparison on the 9 confirmation programs | Difference (°C) | Better on | p (Wilcoxon) |
+|---|---|---|---|
+| Ours minus Linear model, all 170 columns | -0.44 [-0.72, -0.19] | 8 of 9 | 0.020 |
+| Ours minus Ours without the chip layout | -0.00 [-0.04, +0.04] | 5 of 9 | 0.820 |
 <!-- /auto -->
 
 ![Random frames vs unseen programs](../results/figures/leakage_vs_unseen.png)
@@ -40,6 +51,14 @@ So this tests the *architecture on our data*. It is not a reproduction of the 0.
 ### Few real recordings
 
 <!-- auto:few -->
+| Real programs used for training | Real data only (°C) | Simulation + real (°C) |
+|---|---|---|
+| 0 | not possible | 5.52 [4.25, 6.91] |
+| 1 | 9.03 [8.35, 9.75] | 4.50 [4.24, 4.83] |
+| 2 | 4.23 [3.66, 4.93] | 2.65 [2.24, 3.18] |
+| 3 | 2.77 [2.16, 3.53] | 2.26 [1.83, 2.74] |
+| 5 | 2.11 [1.68, 2.58] | 1.94 [1.53, 2.40] |
+| 10 | 1.78 [1.23, 2.38] | 1.63 [1.17, 2.14] |
 <!-- /auto -->
 
 Both columns use the same model form and their own best development setting. Simulation roughly halves the error with one program, and the benefit shrinks as real data grows.
@@ -47,6 +66,10 @@ Both columns use the same model form and their own best development setting. Sim
 ### Without temperature sensors
 
 <!-- auto:nosens -->
+| Model, no temperature sensors | Unseen programs (°C) |
+|---|---|
+| **Ours** (7 physical inputs, chip layout) | 4.74 [3.47, 6.19] |
+| Linear model, all 170 columns | 7.74 [5.16, 10.90] |
 <!-- /auto -->
 
 Counters cannot reveal how hot the chip already was when a recording starts, so part of this error cannot be removed.
@@ -54,6 +77,10 @@ Counters cannot reveal how hot the chip already was when a recording starts, so 
 ### Prediction ranges for the hottest point
 
 <!-- auto:unc -->
+| How the 90% range is set | Width | Frames covered | Programs where it holds | Worst program |
+|---|---|---|---|---|
+| Every frame counted as independent (usual shortcut) | ±3.8 °C | 90% | 14 of 19 | 48% |
+| Each program counted once (ours) | ±10.9 °C | 99% | 18 of 19 | 85% |
 <!-- /auto -->
 
 Counting each program once gives ranges that hold far more often, but they are wide. With 18 calibration programs, a 90% guarantee needs the worst one, so a single hard program sets the width.
@@ -61,6 +88,7 @@ Counting each program once gives ranges that hold far more often, but they are w
 ### Physics check on a chip with measured power
 
 <!-- auto:physics -->
+Constants fitted on 3 experiments, then 10 unseen heater layouts predicted from measured watts: **2.2 °C** error once settled (3.2% of the largest rise), 4.2 °C while heating up. 9 of 10 layouts are within 1.6 °C; the exception is 44 W across all heaters, off by 6.5 °C.
 <!-- /auto -->
 
 Heating is less accurate because two layers cannot reproduce how quickly this chip and heat sink first warm up. Left free, the fitted silicon heat capacity went to zero, which is impossible, so it is fixed at its physical value.
@@ -68,6 +96,11 @@ Heating is less accurate because two layers cannot reproduce how quickly this ch
 ### Second chip
 
 <!-- auto:chip2 -->
+| Model on the Intel i5-3337U (5 programs) | Unseen programs (°C) |
+|---|---|
+| Ours | 5.15 |
+| Linear, all 80 columns | 5.15 |
+| Average map | 6.57 |
 <!-- /auto -->
 
 Nothing was tuned on this chip. Its hottest sensor tracks the hottest camera pixel poorly (correlation 0.62, against 0.99 on the i7), and only four programs are available for training each time.

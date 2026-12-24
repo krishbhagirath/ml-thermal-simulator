@@ -45,7 +45,7 @@ def few_shot(R: dict) -> None:
     figures.style()
     fig, ax = plt.subplots(figsize=(5.2, 3.4))
     for m, lab, col in (("few-real", "real recordings only", PALETTE[1]), ("few-sim", "simulation + real", PALETTE[0])):
-        pts = sorted((int(k.split("|")[0][1:]), v["rmse"]) for k, v in R.items() if k.startswith("k") and k.endswith(m))
+        pts = sorted((int(k.split("|")[0].lstrip("k")), v["rmse"]) for k, v in R.items() if k.startswith("k") and k.endswith(m))
         if pts:
             x, v = [p[0] for p in pts], np.array([p[1] for p in pts])
             ax.plot(x, v[:, 0], "o-", color=col, label=lab)
