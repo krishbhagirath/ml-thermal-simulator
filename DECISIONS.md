@@ -65,3 +65,5 @@ Format: ID · date · decision · alternatives · why · trade-offs.
 
 **D-021 · 2026-12-24 · The map's value is location, not the hottest number.** On the i7's confirmation programs a straight-line-corrected hottest sensor is 1.9 °C off, the model 1.6 °C.
 
+**D-022 · 2026-12-24 · Final comparison complete.** On the 9 confirmation programs: ours 1.39 °C, linear model on 170 columns 1.84 °C, rebuilt ThermTransformer 5.85 °C (0.89 °C on random frames). Ours is better than the transformer on 9 of 9 programs. This is evidence about small, honestly split data, not about the published model with its full dataset.
+

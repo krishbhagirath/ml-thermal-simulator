@@ -2,20 +2,14 @@
 
 Status: `[ ]` pending · `[~]` active · `[x]` done · `[!]` blocked
 
-## RESUME HERE (last session ended 2026-11-21)
-- Leakage audit DONE -> results/leakage.json (copy-nearest S-RAND 0.22 C; ridge LOWO 2.46 C with sensors, 10.4 C without).
-- G1 37x31 DONE: physics floor 0.495 C median (passes), h ~ 13.7k, l ~ 2.3 mm (seeded into runs/gates/progress.json).
-  So the 4.6 C factorisation error is from the shared K=8 layout, not the physics: try larger K, a finer basis, h init ~1e4.
-  G1 19x16 (0.498 C) and G2 (cosine mean 0.81, min 0.51) DONE -> results/gates.json; see D-009.
-- Hybrid redesigned as `models/hybrid.py` HybridRidge (physics factorisation + tuned ridge). First check (k=3, draw 0):
-  with sensors hybrid 9.3 C vs ridge 12.8 C; no sensors 22.9 vs 22.5. BUT factorisation fits calibration maps
-  only to ~4.6 C, so the physics family is too restrictive. Static background map now added (untested on real data).
-  Same old hybrid (K=8, no background), one LOWO fold (held-out tiobench): with sensors hybrid 2.44 C vs ridge 1.37;
-  no sensors 8.08 vs 7.30. Hybrid map-pattern corr only 0.07 (ridge 0.64): the shared-basis fit (~4.4 C) wrecks the spatial
-  pattern, so fixing the factorisation (K>=16, h init ~1e4, background) comes before any protocol run.
-  NEXT: re-check factor_rmse with background + K in {8,16}; then launch `scripts/run_protocol.py` (resumable).
-- Checkpointing: protocol tasks -> runs/protocol/results.jsonl; mid-fit ckpts for hybrid factorisation and NN
-  baselines; audit/gates save per config.
+## RESUME HERE (2026-12-24)
+- Study: DONE. All tables and figures are generated (`scripts/make_report.py`, `scripts/make_figures.py`).
+- Tool: live at https://krishbhagirath.github.io/ml-thermal-simulator/ from `app/`. Publish with `sh scripts/publish_app.sh`.
+- Validated on the thermal test chip: `scripts/validate_physics.py`, `scripts/validate_app.py`. Tests: `tests/test_app_engine.py`.
+- NEXT: the owner records an HWiNFO log on their Core Ultra 7 155U (5 min idle, 10 min heavy). Check the column names for the
+  low-power cores and power columns, compare the prediction with sensors left out of the fit, then report honestly.
+- `main` is updated only with the owner's OK.
+- The older checklist below describes the superseded first design (see D-010 to D-022).
 
 ## M0: scaffold, data, splits, metrics, baselines
 - [x] T0.1 pyproject, package skeleton, pytest config, CI (CPU)

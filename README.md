@@ -47,11 +47,15 @@ Nine programs were locked away while the models were designed, then scored once.
 | **Ours** (7 physical inputs, chip layout) | 1.39 [0.98, 1.85] | 1.60 | 1.07 |
 | Ours without the chip layout | 1.40 [1.01, 1.86] | 1.65 | 1.02 |
 | Linear model, all 170 columns | 1.84 [1.39, 2.29] | 2.40 | 0.75 |
+| ThermTransformer, rebuilt from the paper | 5.85 [3.89, 8.29] | 7.19 | 0.89 |
 | Average map | 19.60 [16.01, 23.50] | 24.60 | 15.28 |
 | Copy the nearest frame (no model) | not possible | – | 0.22 |
 <!-- /auto -->
 
-- **Random-frame testing is misleading.** Frames are recorded 60 times a second, so neighbours are nearly identical, and copying the nearest one "wins" without any model.
+![Error on random frames vs unseen programs](results/figures/leakage_vs_unseen.png)
+
+- **Random-frame testing is misleading.** Frames are recorded 60 times a second, so neighbours are nearly identical, and copying the nearest one "wins" without any model. The transformer looks excellent this way and is several times worse on new programs.
+- **This is not the transformer's published result.** We rebuilt it from the paper's description, and it had only about 1,400 training frames from 18 programs, one training run each. The authors had far more data on a different chip, and with that it may do much better.
 - **Seven meaningful inputs beat 170 raw ones.** Decoding the telemetry into core temperatures and watts matters more than model size.
 - **The chip layout adds an explanation, not accuracy.** It shows where heat is being produced, but the same model without it does equally well.
 
@@ -59,6 +63,7 @@ Nine programs were locked away while the models were designed, then scored once.
 | Comparison on the 9 confirmation programs | Difference (°C) | Better on | p (Wilcoxon) |
 |---|---|---|---|
 | Ours minus Linear model, all 170 columns | -0.44 [-0.72, -0.19] | 8 of 9 | 0.020 |
+| Ours minus ThermTransformer, rebuilt from the paper | -4.45 [-6.73, -2.60] | 9 of 9 | 0.004 |
 | Ours minus Ours without the chip layout | -0.00 [-0.04, +0.04] | 5 of 9 | 0.820 |
 <!-- /auto -->
 
