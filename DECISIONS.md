@@ -36,3 +36,14 @@ Format: ID · date · decision · alternatives · why · trade-offs.
 - G1: per-frame physics floor about 0.50 °C at both 37×31 and 19×16 basis resolution, against a 1.0 °C threshold, so H-spec is adequate.
 - G2: per-workload power maps share hot regions (mean cosine 0.81), but some differ (min 0.51), for example single-core vs all-core workloads.
 - Action: raise the factorisation's K from 8 to 16 or more, and initialise h near the G1 fit scale (~1e4, a generic prior, not fitted to test data). The 4.6 °C shared-basis error is a capacity/initialisation issue, not a physics failure.
+
+**D-010 · 2026-12-24 · Corrections to earlier conclusions.**
+- D-009 blamed "too few shared blocks" for the hybrid's 4.5 °C fit error. That was wrong: the Adam optimiser had not converged. An alternating non-negative least-squares solver (`physics/factor.py`) fits the same K = 8 to about 0.3 °C, and K = 4 to about 0.5 °C [measured locally, dev workloads].
+- The excerpt frames are consecutive at 60 Hz (about 1.7 s per workload), not subsampled over minutes. Evidence: every telemetry row spans 16.67 ms, and the heat capacity implied by the heating rates (0.1-0.5 J/K) matches a bare die plus substrate. No paper states this, so it stays an inference.
+- D-006 is superseded: the 170 columns are Intel PCM's CSV layout, so names and real package power in watts are available (`data/pcm.py`).
+- The maps cover the full 9.1 mm die height but only about half of the 13.6 mm width; the right edge cuts through two cores. The zero-flux edge assumption is wrong there.
+
+**D-011 · 2026-12-24 · Development / confirmation split of workloads.** Models are designed and tuned on 10 fixed DEV workloads; the 9 CONFIRM workloads are scored once at the end. Caveat: the earlier audit already reported linear-model errors on all 19 workloads, so CONFIRM is untouched for every model designed after this date, not for that audit.
+
+**D-012 · 2026-12-24 · Physical inputs and a direct level prediction.** Six named inputs (4 core temperatures, package power, smoothed package power) beat all 170 raw columns, and predicting the map's mean separately from its pattern removes most of the remaining level error. On DEV the physics layout and a PCA pattern then tie, so the gain is NOT attributed to the physics. A single power rule shared by all cores was tried and rejected (pattern error doubled).
+

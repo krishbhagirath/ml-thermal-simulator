@@ -68,3 +68,12 @@ def lowo(group: np.ndarray, frame: np.ndarray, held: int, val_frac: float = 0.2)
     others = tuple(int(g) for g in np.unique(group) if g != held)
     s = calibration_split(group, frame, others, val_frac)
     return Split(s.train, np.flatnonzero(group == held), s.val, others, name="S-LOWO")
+
+
+DEV_SEED = 20261224
+
+
+def dev_confirm_workloads(n_workloads: int = 19, n_dev: int = 10) -> tuple[tuple[int, ...], tuple[int, ...]]:
+    """Fixed partition (D-011): models are designed and tuned on DEV only; CONFIRM is scored once at the end."""
+    perm = np.random.default_rng(DEV_SEED).permutation(n_workloads)
+    return tuple(sorted(int(i) for i in perm[:n_dev])), tuple(sorted(int(i) for i in perm[n_dev:]))
